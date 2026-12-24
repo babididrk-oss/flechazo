@@ -577,7 +577,7 @@ var premiumUntil=0,mineAt={};
 var myProfile=null,profiles=new Map(),mine={},incoming=new Set(),prevIncoming=new Set(),incomingBase=false,banned=new Set(),
     chatmeta=new Map(),roomMembers=new Map(),roommeta=new Map(),ready={p:false,m:false,r:false},started=false,roomSig="",
     seen={},tab="discover",chatWith=null,unsubChat=null,msgs=[],unsubRoom=null,roomWith=null,roomMsgs=[],
-    dragging=false,deckSig="",showDemos=true,azulMembers=new Set(),myReq=null,allReqs=new Map(),unsubReqs=null,admMode="profiles",azF="pending",azReapply=false,azulProfiles=new Map(),azulDm=new Map(),azTab="list",azPhotos=[],azPick=0,chatKind="match",adminOn=false,admF="all",admQ="",photosData=[],pickIdx=0,replyN=0,pfP=null,pfI=0,pfCtx="discover";
+    dragging=false,deckSig="",showDemos=true,azulMembers=new Set(),myReq=null,allReqs=new Map(),unsubReqs=null,admMode="profiles",azF="pending",azReapply=false,azulProfiles=new Map(),azulDm=new Map(),azTab="list",azPhotos=[],azPick=0,chatKind="match",reqMeta=new Map(),unsubReqMeta=null,adminOn=false,admF="all",admQ="",photosData=[],pickIdx=0,replyN=0,pfP=null,pfI=0,pfCtx="discover";
 if(lget("flechazo-demos")==="0")showDemos=false;
 
 function clean(id,d){
@@ -857,7 +857,9 @@ function renderMatches(){
 }
 function chatCol(p){return db.collection("chats/"+pairOf(p)+"/msgs")}
 function azCol(o){return db.collection("azuldm/"+pairOf(o)+"/msgs")}
+function reqCol(u){return db.collection("azulreqchat/"+u+"/msgs")}
 function sendChat(p,from,text,kind){
+  if(kind==="req"){var u=p.reqUid,t0=Date.now();return reqCol(u).add({from:from,text:text,at:t0}).then(function(){return db.doc("azulreqmeta/"+u).set({uid:u,from:from,text:text,at:t0})})}
   var at=Date.now(),az=kind==="azul",col=az?azCol(p):chatCol(p);
   return col.add({from:from,text:text,at:at}).then(function(){
     if(!az)return db.doc("chatmeta/"+pairOf(p)).set({from:from,text:text,at:at});
@@ -865,13 +867,13 @@ function sendChat(p,from,text,kind){
     return db.doc("azuldmmeta/"+pairOf(p)).set({a:p.azul?me:p.id,b:p.azul?p.id:me,from:from,text:text,at:at});
   });
 }
-function seenKey(p,kind){return(kind==="azul"?"az:":"")+pairOf(p)}
+function seenKey(p,kind){if(kind==="req")return "rq:"+p.reqUid;return(kind==="azul"?"az:":"")+pairOf(p)}
 function touchSeen(p,kind){seen[seenKey(p,kind)]=Date.now();lset("flechazo-seen-"+me,JSON.stringify(seen))}
 function startChat(p,kind){
   if(unsubChat){unsubChat();unsubChat=null}
   chatKind=kind;chatWith=p;msgs=[];touchSeen(p,kind);updateBadge();updateAzulBadges();setView("chat");
   $("#chat-av").src=photoOf(p);$("#chat-name").textContent=p.name;$("#msgs").textContent="";
-  var col=kind==="azul"?azCol(p):chatCol(p);
+  var col=kind==="req"?reqCol(p.reqUid):(kind==="azul"?azCol(p):chatCol(p));
   unsubChat=col.orderBy("at").limit(300).onSnapshot(function(s){
     msgs=s.docs.map(function(d){var x=d.data()||{};return{id:d.id,from:x.from,text:String(x.text||"").slice(0,1000),at:Number(x.at)||0}});renderMsgs()},
     function(){toast("No se pudo cargar el chat.")},2500);
@@ -881,9 +883,17 @@ function openChat(p){
   startChat(p,"match");
 }
 function openAzulDM(o){startChat(o,"azul")}
+function openReqChat(uid){
+  var p;
+  if(adminOn&&uid!==me){var b=profileFor(uid),c={};for(var k in b)c[k]=b[k];c.reqUid=uid;p=c}
+  else p={id:"admin",name:"Administración",photos:[],age:"",reqUid:me};
+  startChat(p,"req");
+}
+function reqUnread(uid){var m=reqMeta.get(uid);return !!m&&m.from!==me&&m.at>(seen["rq:"+uid]||0)}
+function adminReqUnread(){var n=0;reqMeta.forEach(function(m,u){if(u!==me&&reqUnread(u))n++});return n}
 function renderMsgs(){
   var box=$("#msgs"),near=box.scrollHeight-box.scrollTop-box.clientHeight<90||!box.children.length;box.textContent="";
-  if(!msgs.length)box.appendChild(h("p",{class:"hint"},chatKind==="azul"?"Escribe tu primer mensaje.":"Es un match. Rompe el hielo."));
+  if(!msgs.length)box.appendChild(h("p",{class:"hint"},chatKind==="azul"||chatKind==="req"?"Escribe tu primer mensaje.":"Es un match. Rompe el hielo."));
   msgs.forEach(function(m){box.appendChild(h("div",{class:"bubble"+(m.from===me?" mine":"")},m.text,h("time",{},hhmm(m.at))))});
   if(near)box.scrollTop=box.scrollHeight;
   if(chatWith){touchSeen(chatWith,chatKind);updateBadge();updateAzulBadges()}
@@ -895,7 +905,7 @@ $("#composer").addEventListener("submit",function(e){
   sendChat(p,me,text,kind).catch(function(){inp.value=text;toast("No se pudo enviar el mensaje.")});
   if(p.demo)setTimeout(function(){demoSay(p,REPLIES[replyN++%REPLIES.length],kind)},1300+Math.random()*1500);
 });
-$("#chat-back").addEventListener("click",function(){go(chatKind==="azul"?"azul":"matches")});
+$("#chat-back").addEventListener("click",function(){go(chatKind==="azul"?"azul":(chatKind==="req"?(adminOn&&chatWith&&chatWith.reqUid!==me?"admin":"azul"):"matches"))});
 
 /* =================== SALAS DE GRUPO (hasta 10) =================== */
 var CAP=10;
@@ -1010,7 +1020,7 @@ function profileFor(id){
 }
 function pendingCount(){var n=0;allReqs.forEach(function(r){if(r.status==="pending")n++});return n}
 function updateAzulBadges(){
-  var n=adminOn?pendingCount():0,b=$("#adm-badge"),c=$("#azul-count");
+  var n=adminOn?pendingCount()+adminReqUnread():0,b=$("#adm-badge"),c=$("#azul-count");
   b.hidden=n===0;b.textContent=n;c.hidden=n===0;c.textContent=n;
   var u=azulUnread(),ab=$("#azul-badge");ab.hidden=u===0;ab.textContent=u;
 }
@@ -1020,10 +1030,15 @@ function setAdmin(on){
     unsubReqs=db.collection("azulreq").onSnapshot(function(s){
       allReqs=new Map();s.docs.forEach(function(d){var x=d.data();if(x&&x.uid)allReqs.set(String(x.uid),{uid:String(x.uid),status:String(x.status||""),msg:String(x.msg||"").slice(0,300),reason:String(x.reason||"").slice(0,120),at:Number(x.at)||0})});afterData()},null,8000);
   }
+  if(on&&!unsubReqMeta){
+    unsubReqMeta=db.collection("azulreqmeta").onSnapshot(function(s){
+      var m=new Map();s.docs.forEach(function(d){var x=d.data();if(x&&x.uid)m.set(String(x.uid),{from:String(x.from||""),text:String(x.text||"").slice(0,200),at:Number(x.at)||0})});reqMeta=m;afterData()},null,5000);
+  }
+  if(!on&&unsubReqMeta){unsubReqMeta();unsubReqMeta=null}
   if(!on&&unsubReqs){unsubReqs();unsubReqs=null;allReqs=new Map()}
   updateAzulBadges();
 }
-function azulUnread(){var n=0;azulDm.forEach(function(m,pair){if((m.a===me||m.b===me)&&m.from!==me&&m.at>(seen["az:"+pair]||0))n++});return n}
+function azulUnread(){var n=reqUnread(me)?1:0;azulDm.forEach(function(m,pair){if((m.a===me||m.b===me)&&m.from!==me&&m.at>(seen["az:"+pair]||0))n++});return n}
 function azulEditing(){var a=document.activeElement;return !!(a&&(a.tagName==="INPUT"||a.tagName==="TEXTAREA")&&$("#azul-body").contains(a))}
 function renderAzul(){
   if(tab!=="azul")return;
@@ -1116,18 +1131,20 @@ function azulRequest(box){
     box.appendChild(h("h2",{class:"sub"},"Solicitud enviada"));
     box.appendChild(h("p",{},"El equipo la revisará pronto. Cuando la aprueben podrás crear tu perfil azul desde aquí. Enviada el "+when(myReq.at)+"."));
     if(myReq.msg)box.appendChild(h("p",{class:"hint"},"Tu mensaje: "+myReq.msg));
+    box.appendChild(h("button",{class:"btn blue",type:"button",onclick:function(){openReqChat(me)}},"Hablar con administración"+(reqUnread(me)?" ●":"")));
     box.appendChild(h("button",{class:"btn ghost",onclick:function(){var old=myReq;myReq=null;db.doc("azulreq/"+me).remove().catch(function(){myReq=old;toast("No se pudo cancelar.")});renderAzul()}},"Cancelar solicitud"));
     return;
   }
   if(myReq&&myReq.status==="rejected"&&!azReapply){
     box.appendChild(h("h2",{class:"sub"},"Solicitud no aprobada"));
     box.appendChild(h("p",{},myReq.reason?"Motivo: "+myReq.reason:"El equipo no ha aprobado tu solicitud esta vez."));
+    box.appendChild(h("button",{class:"btn ghost",type:"button",onclick:function(){openReqChat(me)}},"Hablar con administración"+(reqUnread(me)?" ●":"")));
     box.appendChild(h("button",{class:"btn blue",onclick:function(){azReapply=true;renderAzul()}},"Volver a solicitar"));
     return;
   }
   var ta=h("textarea",{id:"azul-msg",rows:"4",maxlength:"300",placeholder:"Cuéntanos quién eres y por qué quieres un perfil privado. Ayuda a verificarte."});
   box.appendChild(h("div",{class:"form"},
-    h("p",{},"Para crear un perfil azul necesitas el permiso del equipo. Envía una solicitud y la revisarán a mano."),
+    h("p",{},"Para crear un perfil azul necesitas el permiso del equipo. Envía una solicitud y la revisarán a mano. Después podrás chatear con administración para resolver dudas."),
     h("label",{for:"azul-msg"},"Mensaje para el equipo (opcional)",ta),
     h("button",{class:"btn blue",type:"button",onclick:function(){
       var msg=ta.value.trim().slice(0,300),r={uid:me,status:"pending",msg:msg,at:Date.now()};
@@ -1165,7 +1182,8 @@ function renderAzulAdmin(){
       h("div",{class:"top2"},h("img",{src:photoOf(p),alt:""}),
         h("span",{class:"grow"},h("b",{},p.name+(p.age?", "+p.age:"")),h("small",{class:"last"},[genderLabel(p),p.city].filter(Boolean).join(" · ")||"Sin datos")),
         h("button",{type:"button",class:"btn ghost",style:"padding:8px 12px",onclick:function(){openProfile(p,"admin")}},"Ver perfil")),
-      h("p",{class:"msg"},r.msg||"Sin mensaje."),acts));
+      h("p",{class:"msg"},r.msg||"Sin mensaje."),
+      h("div",{class:"acts"},h("button",{type:"button",class:"btn ghost",onclick:function(){openReqChat(r.uid)}},"Mensajes"+(reqUnread(r.uid)?" ●":"")+(reqMeta.get(r.uid)?"":" (sin mensajes)"))),acts));
   });
 }
 var modeBtns=document.querySelectorAll("#adm-mode .chipb");
@@ -1394,6 +1412,8 @@ function startApp(){
   }
   db.collection("azulprofiles").onSnapshot(function(s){
     azulProfiles=new Map();s.docs.forEach(function(d){var x=d.data();if(x&&typeof x==="object"&&(Number(x.age)>=18||x.age===undefined)){var o=clean(d.id,x);o.azul=true;if(/^demo_/.test(d.id))o.demo=true;azulProfiles.set(d.id,o)}});afterData()},fail,slowMs);
+  db.collection("azulreqmeta").where("uid","==",me).onSnapshot(function(s){
+    s.docs.forEach(function(d){var x=d.data();if(x&&x.uid)reqMeta.set(String(x.uid),{from:String(x.from||""),text:String(x.text||"").slice(0,200),at:Number(x.at)||0})});afterData()},function(){},midMs);
   db.collection("azuldmmeta").onSnapshot(function(s){
     azulDm=new Map();s.docs.forEach(function(d){var x=d.data();if(x&&x.a&&x.b)azulDm.set(d.id,{a:String(x.a),b:String(x.b),from:x.from,text:String(x.text||""),at:Number(x.at)||0})});afterData()},fail,midMs);
   db.collection("azulmembers").onSnapshot(function(s){azulMembers=new Set(s.docs.map(function(d){return d.id}));afterData()},fail,midMs);
