@@ -306,6 +306,7 @@ label input,label textarea,label select{-webkit-appearance:none;appearance:none;
       <h1 class="title" id="me-title">Tu perfil</h1>
       <p class="hint" id="me-hint">Solo mayores de 18 años.</p>
       <div id="prem-box"></div>
+      <button type="button" class="btn ghost" id="me-admin-chat" style="margin:0 0 14px">Escribir a administración</button>
       <form class="form" id="me-form" autocomplete="off">
         <div class="photos-head"><b>Fotos</b><small>La primera es la principal. Hasta 5.</small></div>
         <div class="photo-grid" id="photo-grid"></div>
@@ -381,6 +382,7 @@ label input,label textarea,label select{-webkit-appearance:none;appearance:none;
     <div class="adminbar" id="pf-admin" hidden>
       <label for="pf-reason">Motivo (opcional)<input id="pf-reason" maxlength="120"></label>
       <button type="button" class="btn like" id="pf-ban">Banear</button>
+      <button type="button" class="btn blue" id="pf-chat">Abrir chat</button>
       <button type="button" class="btn ghost" id="pf-prem">Dar Premium 30 días</button>
     </div>
     <div class="actions" id="pf-actions">
@@ -577,7 +579,7 @@ var premiumUntil=0,mineAt={};
 var myProfile=null,profiles=new Map(),mine={},incoming=new Set(),prevIncoming=new Set(),incomingBase=false,banned=new Set(),
     chatmeta=new Map(),roomMembers=new Map(),roommeta=new Map(),ready={p:false,m:false,r:false},started=false,roomSig="",
     seen={},tab="discover",chatWith=null,unsubChat=null,msgs=[],unsubRoom=null,roomWith=null,roomMsgs=[],
-    dragging=false,deckSig="",showDemos=true,azulMembers=new Set(),myReq=null,allReqs=new Map(),unsubReqs=null,admMode="profiles",azF="pending",azReapply=false,azulProfiles=new Map(),azulDm=new Map(),azTab="list",azPhotos=[],azPick=0,chatKind="match",reqMeta=new Map(),unsubReqMeta=null,adminOn=false,admF="all",admQ="",photosData=[],pickIdx=0,replyN=0,pfP=null,pfI=0,pfCtx="discover";
+    dragging=false,deckSig="",showDemos=true,azulMembers=new Set(),myReq=null,allReqs=new Map(),unsubReqs=null,admMode="profiles",azF="pending",azReapply=false,azulProfiles=new Map(),azulDm=new Map(),azTab="list",azPhotos=[],azPick=0,chatKind="match",reqMeta=new Map(),unsubReqMeta=null,reqBack="matches",adminOn=false,admF="all",admQ="",photosData=[],pickIdx=0,replyN=0,pfP=null,pfI=0,pfCtx="discover";
 if(lget("flechazo-demos")==="0")showDemos=false;
 
 function clean(id,d){
@@ -643,7 +645,7 @@ function go(t){
   if(t==="azul")renderAzul();
   if(t==="me"){fillForm();renderPrem()}
 }
-function updateBadge(){var n=matchesList().filter(isUnread).length,b=$("#match-badge");b.hidden=n===0;b.textContent=n;
+function updateBadge(){var n=matchesList().filter(isUnread).length+(adminOn?adminReqUnread():(reqUnread(me)?1:0)),b=$("#match-badge");b.hidden=n===0;b.textContent=n;
   var ln=complete()?likers().filter(function(p){return mine[p.id]===undefined}).length:0,lb=$("#likes-badge");lb.hidden=ln===0;lb.textContent=ln;updateSwipeLeft()}
 /* =================== PREMIUM =================== */
 function dayStart(){var d=new Date();d.setHours(0,0,0,0);return d.getTime()}
@@ -845,7 +847,21 @@ function renderMatches(){
   var list=matchesList().map(function(p){return{p:p,m:lastMsg(p)}}).sort(function(a,b){return t(b)-t(a)});
   var box=$("#matches-list");box.textContent="";
   $("#liked-me").textContent="Cada match tiene su propia sala de chat.";
-  if(!list.length){box.appendChild(h("div",{class:"empty"},h("h2",{},"Aún no hay chats"),h("p",{},"Cuando os gustéis los dos, se abre una sala de chat solo para vosotros."),h("button",{class:"btn like",onclick:function(){go("discover")}},"Ir a descubrir")));return}
+  var th=[];
+  if(adminOn)reqMeta.forEach(function(m,u){if(u!==me)th.push({u:u,m:m})});
+  else if(reqMeta.get(me))th.push({u:me,m:reqMeta.get(me)});
+  th.sort(function(a,b){return b.m.at-a.m.at});
+  if(th.length){
+    var ula=h("ul",{class:"list"});
+    th.forEach(function(x){
+      var pp=adminOn?profileFor(x.u):{id:"admin",name:"Administración",photos:[],age:""},un=reqUnread(x.u);
+      ula.appendChild(h("li",{},h("button",{class:"row"+(un?" unread":""),onclick:function(){openReqChat(x.u)}},
+        h("img",{src:photoOf(pp),alt:""}),
+        h("span",{class:"grow"},h("b",{},adminOn?pp.name+" · administración":"Administración"),h("small",{class:"last"},(x.m.from===me?"Tú: ":"")+String(x.m.text).slice(0,80))),
+        h("time",{class:"when"},when(x.m.at)))))});
+    box.appendChild(ula);
+  }
+  if(!list.length&&!th.length){box.appendChild(h("div",{class:"empty"},h("h2",{},"Aún no hay chats"),h("p",{},"Cuando os gustéis los dos, se abre una sala de chat solo para vosotros."),h("button",{class:"btn like",onclick:function(){go("discover")}},"Ir a descubrir")));return}
   var ul=h("ul",{class:"list"});
   list.forEach(function(x){var p=x.p,un=isUnread(p);
     var prev=x.m?((x.m.from===me?"Tú: ":"")+String(x.m.text).slice(0,80)):"Nuevo match. Di hola.";
@@ -857,9 +873,9 @@ function renderMatches(){
 }
 function chatCol(p){return db.collection("chats/"+pairOf(p)+"/msgs")}
 function azCol(o){return db.collection("azuldm/"+pairOf(o)+"/msgs")}
-function reqCol(u){return db.collection("azulreqchat/"+u+"/msgs")}
+function reqCol(u){return db.collection("adminchat/"+u+"/msgs")}
 function sendChat(p,from,text,kind){
-  if(kind==="req"){var u=p.reqUid,t0=Date.now();return reqCol(u).add({from:from,text:text,at:t0}).then(function(){return db.doc("azulreqmeta/"+u).set({uid:u,from:from,text:text,at:t0})})}
+  if(kind==="req"){var u=p.reqUid,t0=Date.now();return reqCol(u).add({from:from,text:text,at:t0}).then(function(){return db.doc("adminmeta/"+u).set({uid:u,from:from,text:text,at:t0})})}
   var at=Date.now(),az=kind==="azul",col=az?azCol(p):chatCol(p);
   return col.add({from:from,text:text,at:at}).then(function(){
     if(!az)return db.doc("chatmeta/"+pairOf(p)).set({from:from,text:text,at:at});
@@ -884,7 +900,7 @@ function openChat(p){
 }
 function openAzulDM(o){startChat(o,"azul")}
 function openReqChat(uid){
-  var p;
+  var p;reqBack=(tab==="profile"||tab==="chat")?"matches":tab;if(reqBack==="admin"||reqBack==="azul"||reqBack==="me"||reqBack==="matches"){}else reqBack="matches";
   if(adminOn&&uid!==me){var b=profileFor(uid),c={};for(var k in b)c[k]=b[k];c.reqUid=uid;p=c}
   else p={id:"admin",name:"Administración",photos:[],age:"",reqUid:me};
   startChat(p,"req");
@@ -905,7 +921,7 @@ $("#composer").addEventListener("submit",function(e){
   sendChat(p,me,text,kind).catch(function(){inp.value=text;toast("No se pudo enviar el mensaje.")});
   if(p.demo)setTimeout(function(){demoSay(p,REPLIES[replyN++%REPLIES.length],kind)},1300+Math.random()*1500);
 });
-$("#chat-back").addEventListener("click",function(){go(chatKind==="azul"?"azul":(chatKind==="req"?(adminOn&&chatWith&&chatWith.reqUid!==me?"admin":"azul"):"matches"))});
+$("#chat-back").addEventListener("click",function(){go(chatKind==="azul"?"azul":(chatKind==="req"?reqBack:"matches"))});
 
 /* =================== SALAS DE GRUPO (hasta 10) =================== */
 var CAP=10;
@@ -1020,7 +1036,7 @@ function profileFor(id){
 }
 function pendingCount(){var n=0;allReqs.forEach(function(r){if(r.status==="pending")n++});return n}
 function updateAzulBadges(){
-  var n=adminOn?pendingCount()+adminReqUnread():0,b=$("#adm-badge"),c=$("#azul-count");
+  var n=adminOn?pendingCount():0,b=$("#adm-badge"),c=$("#azul-count");
   b.hidden=n===0;b.textContent=n;c.hidden=n===0;c.textContent=n;
   var u=azulUnread(),ab=$("#azul-badge");ab.hidden=u===0;ab.textContent=u;
 }
@@ -1031,14 +1047,14 @@ function setAdmin(on){
       allReqs=new Map();s.docs.forEach(function(d){var x=d.data();if(x&&x.uid)allReqs.set(String(x.uid),{uid:String(x.uid),status:String(x.status||""),msg:String(x.msg||"").slice(0,300),reason:String(x.reason||"").slice(0,120),at:Number(x.at)||0})});afterData()},null,8000);
   }
   if(on&&!unsubReqMeta){
-    unsubReqMeta=db.collection("azulreqmeta").onSnapshot(function(s){
+    unsubReqMeta=db.collection("adminmeta").onSnapshot(function(s){
       var m=new Map();s.docs.forEach(function(d){var x=d.data();if(x&&x.uid)m.set(String(x.uid),{from:String(x.from||""),text:String(x.text||"").slice(0,200),at:Number(x.at)||0})});reqMeta=m;afterData()},null,5000);
   }
   if(!on&&unsubReqMeta){unsubReqMeta();unsubReqMeta=null}
   if(!on&&unsubReqs){unsubReqs();unsubReqs=null;allReqs=new Map()}
   updateAzulBadges();
 }
-function azulUnread(){var n=reqUnread(me)?1:0;azulDm.forEach(function(m,pair){if((m.a===me||m.b===me)&&m.from!==me&&m.at>(seen["az:"+pair]||0))n++});return n}
+function azulUnread(){var n=0;azulDm.forEach(function(m,pair){if((m.a===me||m.b===me)&&m.from!==me&&m.at>(seen["az:"+pair]||0))n++});return n}
 function azulEditing(){var a=document.activeElement;return !!(a&&(a.tagName==="INPUT"||a.tagName==="TEXTAREA")&&$("#azul-body").contains(a))}
 function renderAzul(){
   if(tab!=="azul")return;
@@ -1239,6 +1255,8 @@ $("#pf-ban").addEventListener("click",function(){
   db.doc("bans/"+p.id).set({at:Date.now(),by:me}).then(function(){return reason?db.doc("banreasons/"+p.id).set({reason:reason}):null}).catch(function(){banned.delete(p.id);toast("No tienes permiso para banear.")});
   toast(p.name+" ha sido baneado.");updateBadge();adminProfileInfo(p);
 });
+$("#me-admin-chat").addEventListener("click",function(){openReqChat(me)});
+$("#pf-chat").addEventListener("click",function(){if(!pfP||pfP.isMe)return;openReqChat(pfP.id)});
 $("#pf-prem").addEventListener("click",function(){
   if(!pfP||pfP.isMe||pfP.demo){toast("Solo para cuentas reales.");return}
   var p=pfP;db.doc("premium/"+p.id).set({uid:p.id,until:Date.now()+30*864e5,by:me}).then(function(){toast("Premium dado a "+p.name+".")}).catch(function(){toast("No se pudo dar Premium.")});
@@ -1412,7 +1430,7 @@ function startApp(){
   }
   db.collection("azulprofiles").onSnapshot(function(s){
     azulProfiles=new Map();s.docs.forEach(function(d){var x=d.data();if(x&&typeof x==="object"&&(Number(x.age)>=18||x.age===undefined)){var o=clean(d.id,x);o.azul=true;if(/^demo_/.test(d.id))o.demo=true;azulProfiles.set(d.id,o)}});afterData()},fail,slowMs);
-  db.collection("azulreqmeta").where("uid","==",me).onSnapshot(function(s){
+  db.collection("adminmeta").where("uid","==",me).onSnapshot(function(s){
     s.docs.forEach(function(d){var x=d.data();if(x&&x.uid)reqMeta.set(String(x.uid),{from:String(x.from||""),text:String(x.text||"").slice(0,200),at:Number(x.at)||0})});afterData()},function(){},midMs);
   db.collection("azuldmmeta").onSnapshot(function(s){
     azulDm=new Map();s.docs.forEach(function(d){var x=d.data();if(x&&x.a&&x.b)azulDm.set(d.id,{a:String(x.a),b:String(x.b),from:x.from,text:String(x.text||""),at:Number(x.at)||0})});afterData()},fail,midMs);
