@@ -176,6 +176,11 @@ button{cursor:pointer}
 .adminbar{display:flex;align-items:flex-end;padding:10px 0 12px;border-top:1px solid var(--line)}
 .adminbar label{flex:1;min-width:0;margin-right:10px}
 .adminbar .btn{flex:none}
+.adm2{display:block}
+.adm2>.btn{display:block;width:100%;margin-bottom:10px}
+.adm2row{display:flex;align-items:flex-end;margin-bottom:10px}
+.adm2row .btn{flex:1}
+.adm2row label+.btn{flex:none;margin-left:10px}
 .overlay .field{width:100%;-webkit-appearance:none;appearance:none;border:0;border-radius:10px;padding:12px;font-size:16px;background:#fff;color:#17181C;text-align:center}
 .overlay .err{color:#FF8F8F;min-height:1.2em;margin:0}
 .overlay h2.sm{font-size:30px;color:#fff}
@@ -379,11 +384,15 @@ label input,label textarea,label select{-webkit-appearance:none;appearance:none;
       </div>
     </div>
     <div class="adminbar" id="pf-msg" hidden><button type="button" class="btn blue" id="pf-msg-btn" style="width:100%">Enviar mensaje</button></div>
-    <div class="adminbar" id="pf-admin" hidden>
-      <label for="pf-reason">Motivo (opcional)<input id="pf-reason" maxlength="120"></label>
-      <button type="button" class="btn like" id="pf-ban">Banear</button>
+    <div class="adminbar adm2" id="pf-admin" hidden>
       <button type="button" class="btn blue" id="pf-chat">Abrir chat</button>
-      <button type="button" class="btn ghost" id="pf-prem">Dar Premium 30 días</button>
+      <div class="adm2row">
+        <button type="button" class="btn ghost" id="pf-prem">Dar Premium 30 días</button>
+      </div>
+      <div class="adm2row">
+        <label for="pf-reason">Motivo del baneo (opcional)<input id="pf-reason" maxlength="120"></label>
+        <button type="button" class="btn like" id="pf-ban">Banear</button>
+      </div>
     </div>
     <div class="actions" id="pf-actions">
       <button class="round no" id="pf-no" aria-label="Pasar"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
