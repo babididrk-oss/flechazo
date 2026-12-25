@@ -176,6 +176,7 @@ button{cursor:pointer}
 .adminbar{display:flex;align-items:flex-end;padding:10px 0 12px;border-top:1px solid var(--line)}
 .adminbar label{flex:1;min-width:0;margin-right:10px}
 .adminbar .btn{flex:none}
+.btn.danger{color:var(--like);border:1px solid var(--like);background:transparent}
 .adm2{display:block}
 .adm2>.btn{display:block;width:100%;margin-bottom:10px}
 .adm2row{display:flex;align-items:flex-end;margin-bottom:10px}
@@ -269,6 +270,7 @@ label input,label textarea,label select{-webkit-appearance:none;appearance:none;
         <button type="button" class="btn like" id="auth-in">Entrar</button>
         <button type="button" class="btn ghost" id="auth-up">Crear cuenta</button>
         <p class="hint" id="auth-msg" role="status"></p>
+        <p class="hint"><button type="button" class="lnk" id="auth-forgot">He olvidado mi contraseña</button> · <button type="button" class="lnk" id="auth-resend">Reenviar correo de confirmación</button></p>
       </div>
     </div>
   </section>
@@ -343,6 +345,7 @@ label input,label textarea,label select{-webkit-appearance:none;appearance:none;
         <label class="check" for="f-demos" id="demos-row"><input id="f-demos" type="checkbox">Mostrar perfiles de prueba</label>
         <button class="btn like" type="submit" id="save-btn">Guardar perfil</button>
         <button class="btn ghost" type="button" id="sign-out" hidden>Cerrar sesión</button>
+        <button class="btn ghost danger" type="button" id="del-acc">Eliminar mi cuenta</button>
         <p class="hint"><button type="button" class="lnk" data-legal="terms">Condiciones de uso</button> · <button type="button" class="lnk" data-legal="privacy">Política de privacidad</button></p>
       </form>
     </div>
@@ -525,6 +528,11 @@ function localBackend(){
       set:function(d){store[p]=d;persist();notify();return Promise.resolve()},
       remove:function(){delete store[p];persist();notify();return Promise.resolve()}}},
     collection:function(p){var q=query(p,[],null,null);q.add=function(d){store[p+"/"+rid()]=d;persist();notify();return Promise.resolve()};return q},
+    resend:function(){return Promise.resolve()},recover:function(){return Promise.resolve()},
+    deleteAccount:function(){
+      Object.keys(store).forEach(function(k){var v=store[k]||{};
+        if(v.from===uid||v.uid===uid||v.a===uid||v.b===uid||v.to===uid||k.slice(-(uid.length+1))==="/"+uid||k.indexOf("/"+uid+"/")>=0||k.indexOf("__"+uid)>=0||k.indexOf(uid+"__")>=0)delete store[k]});
+      persist();notify();return Promise.resolve()},
     isAdmin:function(){return Promise.resolve(false)}};
 }
 
@@ -571,6 +579,13 @@ function remoteBackend(){
     signIn:function(email,pw){return raw("POST","/auth/v1/token?grant_type=password",{email:email,password:pw}).then(saveSess)},
     signUp:function(email,pw){return raw("POST","/auth/v1/signup",{email:email,password:pw}).then(function(j){if(j&&j.access_token){saveSess(j);return true}return false})},
     signOut:function(){sess=null;lset("flechazo-sess","null")},
+    resend:function(email){return raw("POST","/auth/v1/resend",{type:"signup",email:email})},
+    recover:function(email){return raw("POST","/auth/v1/recover",{email:email})},
+    acceptHash:function(hp){
+      sess={access_token:hp.access_token,refresh_token:hp.refresh_token||"",expires_at:Number(hp.expires_at)||(Math.floor(Date.now()/1000)+(Number(hp.expires_in)||3600))};
+      return raw("GET","/auth/v1/user").then(function(j){sess.uid=j&&j.id;lset("flechazo-sess",JSON.stringify(sess))}).catch(function(e){sess=null;throw e})},
+    updatePassword:function(pw){return req("PUT","/auth/v1/user",{password:pw})},
+    deleteAccount:function(){return req("POST","/rest/v1/rpc/delete_my_account",{}).then(function(){sess=null;lset("flechazo-sess","null")})},
     doc:function(p){var par=parentOf(p),id=p.split("/").pop();return{
       get:function(){return req("GET","/rest/v1/docs?select=id,data&path=eq."+encodeURIComponent(p)).then(function(r){return wrapDoc(id,r&&r[0]&&r[0].data)})},
       set:function(d){return req("POST","/rest/v1/docs?on_conflict=path",{path:p,parent:par,id:id,data:d},{"Prefer":"resolution=merge-duplicates,return=minimal"}).then(refreshAll)},
@@ -1450,9 +1465,21 @@ function startApp(){
   db.collection("roommeta").onSnapshot(function(s){roommeta=new Map();s.docs.forEach(function(d){var x=d.data();if(x)roommeta.set(d.id,{from:x.from,name:String(x.name||"").slice(0,40),text:String(x.text||""),at:Number(x.at)||0})});afterData()},fail,midMs);
   if(REMOTE)db.isAdmin().then(function(ok){if(ok){setAdmin(true);setView(!$("#v-load").hidden?"load":(tab||"discover"))}});
 }
-function showAuth(){
+function authErr(e){
+  var m=String((e&&e.message)||"");
+  if(/not confirmed/i.test(m))return "Aún no has confirmado tu correo. Abre el enlace que te enviamos (mira también en spam). Puedes pedir otro con «Reenviar correo».";
+  if(/invalid login|invalid credentials/i.test(m))return "Correo o contraseña incorrectos.";
+  if(/already registered|already been registered/i.test(m))return "Ese correo ya tiene cuenta. Pulsa Entrar.";
+  if(/rate limit|too many|security purposes/i.test(m))return "Demasiados intentos seguidos. Espera unos minutos y vuelve a probar.";
+  if(/password/i.test(m)&&/short|least|weak/i.test(m))return "La contraseña es demasiado débil. Usa al menos 6 caracteres.";
+  return m||"No se pudo completar.";
+}
+function hashParams(){
+  var h=String(location.hash||"").replace(/^#/,""),o={};if(!h||h.indexOf("=")<0)return o;
+  h.split("&").forEach(function(kv){var i=kv.indexOf("=");if(i>0){try{o[kv.slice(0,i)]=decodeURIComponent(kv.slice(i+1).replace(/\+/g," "))}catch(e){}}});return o}
+function showAuth(note){
   setView("auth");
-  var msg=$("#auth-msg");
+  var msg=$("#auth-msg");if(note)msg.textContent=note;
   function run(kind){
     var em=$("#auth-email").value.trim(),pw=$("#auth-pass").value;
     if(!em||pw.length<6){msg.textContent="Escribe tu correo y una contraseña de al menos 6 caracteres.";return}
@@ -1460,11 +1487,49 @@ function showAuth(){
     if(kind==="up"&&!$("#auth-sens").checked){msg.textContent="Necesitamos tu consentimiento para tratar a quién buscas. Sin él no se puede crear la cuenta.";return}
     msg.textContent="Un momento…";
     (kind==="in"?db.signIn(em,pw).then(function(){return true}):db.signUp(em,pw)).then(function(ok){
-      if(ok){startApp()}else{msg.textContent="Revisa tu correo para confirmar la cuenta y luego entra."}
-    }).catch(function(e){msg.textContent=(e&&e.message)||"No se pudo completar."});
+      if(ok){startApp()}else{msg.textContent="Te hemos enviado un correo a "+em+". Abre el enlace para confirmar tu cuenta y luego entra. Mira también en spam."}
+    }).catch(function(e){msg.textContent=authErr(e)});
   }
   $("#auth-in").onclick=function(){run("in")};$("#auth-up").onclick=function(){run("up")};
+  $("#auth-forgot").onclick=function(){
+    var em=$("#auth-email").value.trim();if(!em){msg.textContent="Escribe tu correo arriba y vuelve a pulsar.";return}
+    msg.textContent="Un momento…";
+    db.recover(em).then(function(){msg.textContent="Si ese correo tiene cuenta, recibirás un enlace para elegir una contraseña nueva."}).catch(function(e){msg.textContent=authErr(e)})};
+  $("#auth-resend").onclick=function(){
+    var em=$("#auth-email").value.trim();if(!em){msg.textContent="Escribe tu correo arriba y vuelve a pulsar.";return}
+    msg.textContent="Un momento…";
+    db.resend(em).then(function(){msg.textContent="Listo. Si falta confirmar ese correo, te llegará otro enlace."}).catch(function(e){msg.textContent=authErr(e)})};
 }
+function showNewPassword(){
+  setView("auth");
+  var root=$("#overlay-root");root.textContent="";
+  var pw=h("input",{id:"np-pass",type:"password",autocomplete:"new-password",placeholder:"Contraseña nueva (mínimo 6)"}),m=h("p",{class:"hint"},"");
+  root.appendChild(h("div",{class:"overlay",role:"dialog","aria-label":"Contraseña nueva"},h("div",{class:"box"},
+    h("h2",{class:"sm"},"Elige tu contraseña nueva"),pw,
+    h("button",{class:"btn like",onclick:function(){
+      if(pw.value.length<6){m.textContent="Mínimo 6 caracteres.";return}
+      m.textContent="Un momento…";
+      db.updatePassword(pw.value).then(function(){root.textContent="";startApp()}).catch(function(e){m.textContent=authErr(e)})}},"Guardar contraseña"),m)));
+}
+/* =================== ELIMINAR CUENTA =================== */
+function showDeleteAccount(){
+  if(adminOn){toast("La cuenta de administrador no se puede eliminar desde aquí.");return}
+  var root=$("#overlay-root");root.textContent="";
+  function close(){root.textContent=""}
+  var inp=h("input",{id:"del-confirm",autocomplete:"off",placeholder:"Escribe ELIMINAR"}),go=h("button",{class:"btn like",disabled:"disabled"},"Eliminar para siempre"),m=h("p",{class:"hint"},"");
+  inp.addEventListener("input",function(){if(inp.value.trim().toUpperCase()==="ELIMINAR")go.removeAttribute("disabled");else go.setAttribute("disabled","disabled")});
+  go.addEventListener("click",function(){
+    if(inp.value.trim().toUpperCase()!=="ELIMINAR")return;
+    go.setAttribute("disabled","disabled");m.textContent="Eliminando…";
+    db.deleteAccount().then(function(){location.href=location.pathname+location.search}).catch(function(){go.removeAttribute("disabled");m.textContent="No se pudo eliminar. Inténtalo de nuevo o escribe a "+(CONFIG.CONTACT_EMAIL||"administración")+"."});
+  });
+  root.appendChild(h("div",{class:"overlay",role:"dialog","aria-label":"Eliminar cuenta"},h("div",{class:"box"},
+    h("h2",{class:"sm"},"¿Eliminar tu cuenta?"),
+    h("p",{},"Se borran para siempre tu perfil, tus fotos, tus likes, tus matches y tus mensajes. No se puede deshacer."),
+    h("p",{class:"hint"},"Si tienes Premium, cancela también la suscripción desde el recibo de Stripe: eliminar la cuenta no la cancela."),
+    inp,go,h("button",{class:"btn ghost",onclick:close},"Cancelar"),m)));
+}
+$("#del-acc").addEventListener("click",showDeleteAccount);
 
 /* =================== TEXTOS LEGALES =================== */
 function legalVars(t){return t.replace(/\{NOMBRE\}/g,CONFIG.OWNER_NAME||"").replace(/\{NIF\}/g,CONFIG.OWNER_ID||"").replace(/\{DIR\}/g,CONFIG.OWNER_ADDRESS||"").replace(/\{EMAIL\}/g,CONFIG.CONTACT_EMAIL||"").replace(/\{PRECIO\}/g,PRICE).replace(/\{LIM\}/g,String(FREE_SWIPES))}
@@ -1479,7 +1544,7 @@ privacy:{title:"Política de privacidad",body:[
 ["h","4. Quién puede ver tus datos"],
 ["ul",["Otras personas usuarias: tu perfil (nombre, edad, ciudad, fotos, descripción, aficiones y género) lo ven las personas con las que eres compatible. Tus likes solo los ve la persona a la que se los das, si cumple los requisitos de la app.","Los chats privados solo los leen las dos personas del chat. El administrador no puede leerlos.","El administrador puede ver perfiles, solicitudes de la zona azul y reportes para moderar.","Proveedores que tratan datos por encargo nuestro: Supabase (base de datos y cuentas), GitHub (alojamiento de la web) y Stripe (pagos). Algunos pueden estar fuera del Espacio Económico Europeo y aplican garantías como las cláusulas contractuales tipo.","No vendemos tus datos ni los usamos para publicidad."]],
 ["h","5. Cuánto tiempo los conservamos"],
-["p","Mientras tengas la cuenta. Si la eliminas, borramos tu perfil, fotos, likes y mensajes salvo lo que debamos guardar por ley (por ejemplo, facturas, durante el plazo legal). Los mensajes que ya recibió otra persona pueden seguir visibles para ella en su chat hasta que se borren."],
+["p","Mientras tengas la cuenta. Puedes eliminarla tú mismo desde Perfil, «Eliminar mi cuenta». Entonces borramos tu perfil, fotos, likes y mensajes salvo lo que debamos guardar por ley (por ejemplo, facturas, durante el plazo legal). Los mensajes que ya recibió otra persona pueden seguir visibles para ella en su chat hasta que se borren."],
 ["h","6. Tus derechos"],
 ["p","Puedes acceder a tus datos, rectificarlos, suprimirlos, oponerte, limitar el tratamiento, pedir su portabilidad y retirar tu consentimiento escribiendo a {EMAIL}. Si crees que no hemos atendido bien tus derechos, puedes reclamar ante la Agencia Española de Protección de Datos (www.aepd.es)."],
 ["h","7. Menores"],
@@ -1504,7 +1569,7 @@ terms:{title:"Condiciones de uso",body:[
 ["h","7. Responsabilidad"],
 ["p","Flechazo pone en contacto a personas pero no verifica sus identidades ni sus intenciones. Ten prudencia: no compartas datos personales o económicos, queda en lugares públicos y avisa a alguien de confianza. No nos hacemos responsables de lo que ocurra entre personas usuarias fuera de lo que la ley nos obligue. Intentamos que el servicio funcione sin interrupciones, pero no lo garantizamos."],
 ["h","8. Eliminar tu cuenta"],
-["p","Puedes pedir en cualquier momento que eliminemos tu cuenta y tus datos escribiendo a {EMAIL}."],
+["p","Puedes eliminar tu cuenta cuando quieras desde Perfil, «Eliminar mi cuenta». Si tienes Premium, cancela también la suscripción desde el recibo de Stripe. Para cualquier duda, escribe a {EMAIL}."],
 ["h","9. Ley aplicable"],
 ["p","Estas condiciones se rigen por la ley española. Si eres consumidor, puedes acudir a los tribunales de tu domicilio. Última actualización: diciembre de 2026."]]}
 };
@@ -1532,7 +1597,15 @@ function ageGate(next){
     h("button",{class:"btn like",onclick:function(){lset("flechazo-18","1");root.textContent="";next()}},"Tengo 18 años o más"),
     h("button",{class:"btn ghost",onclick:function(){msg.textContent="Lo sentimos, no puedes usar Flechazo hasta cumplir los 18."}},"Soy menor de 18"),msg)));
 }
-ageGate(function(){if(REMOTE&&!B.session())showAuth();else startApp()});
+ageGate(function(){
+  var hp=REMOTE?hashParams():{};
+  if(hp.access_token){
+    B.acceptHash(hp).then(function(){try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}
+      if(hp.type==="recovery")showNewPassword();else startApp()})
+    .catch(function(){try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}showAuth("El enlace ha caducado o ya se usó. Pide otro.")});
+    return}
+  if(REMOTE&&hp.error_description){showAuth("El enlace no es válido: "+hp.error_description.replace(/\+/g," ")+". Pide otro.");return}
+  if(REMOTE&&!B.session())showAuth();else startApp()});
 })();
 
 </script></body></html>
