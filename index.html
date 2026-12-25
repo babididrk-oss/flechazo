@@ -5,7 +5,6 @@
 <meta name="apple-mobile-web-app-title" content="Flechazo">
 <meta name="theme-color" content="#F2F2EE">
 <title>Flechazo</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=DM+Sans:wght@400;500;700&display=swap">
 <style>
 html{-webkit-text-size-adjust:100%}
 [hidden]{display:none!important}
@@ -17,8 +16,8 @@ html{-webkit-text-size-adjust:100%}
 :root{
   --bg:#F2F2EE; --surface:#FFFFFF; --ink:#17181C; --muted:#656972; --line:#DCDDD6;
   --like:#D92646; --on-like:#FFFFFF; --ok:#1B7A5A; --soft:#E7E8E2; --blue:#1F5FE0; --on-blue:#FFFFFF;
-  --display:"Bricolage Grotesque","Helvetica Neue",Arial,sans-serif;
-  --body:"DM Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --display:"Avenir Next","Helvetica Neue",Arial,sans-serif;
+  --body:system-ui,-apple-system,"Segoe UI",sans-serif;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
   --bg:#101114; --surface:#1B1D22; --ink:#F1F1EE; --muted:#9A9EA8; --line:#2C2F36;
@@ -150,6 +149,8 @@ button{cursor:pointer}
 .prem b{display:block;margin-bottom:4px}
 .prem p{margin:0 0 8px;color:var(--muted);font-size:14px}
 #swipe-left{text-align:center;margin:4px 0 0;font-size:13px}
+.rpform{width:100%;text-align:left}.rpform label{display:block;margin-bottom:10px;font-size:14px}.rpform select{-webkit-appearance:none;appearance:none}.rpform .check{display:block}.blk{display:flex;align-items:center;width:100%;text-align:left}.blk>span{flex:1;min-width:0}.blk .btn{margin-left:10px;padding:8px 12px;width:auto;flex:none}
+.chat-menu svg{fill:currentColor;stroke:none}
 .legal{position:fixed;top:0;left:0;right:0;bottom:0;z-index:30;background:var(--bg);color:var(--ink);overflow:auto;-webkit-overflow-scrolling:touch;padding:16px 16px 40px}
 .legal .lc{max-width:640px;margin:0 auto}
 .legal h1{font:800 28px/1.1 var(--display);margin:12px 0 4px}
@@ -300,6 +301,7 @@ label input,label textarea,label select{-webkit-appearance:none;appearance:none;
     <div class="chat-head">
       <button class="icon-btn" id="chat-back" aria-label="Volver"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
       <img id="chat-av" alt=""><b id="chat-name"></b>
+      <button class="icon-btn chat-menu" id="chat-menu" aria-label="Más opciones" style="margin-left:auto"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg></button>
     </div>
     <div class="msgs" id="msgs"></div>
     <form class="composer" id="composer" autocomplete="off">
@@ -345,8 +347,10 @@ label input,label textarea,label select{-webkit-appearance:none;appearance:none;
         <label class="check" for="f-demos" id="demos-row"><input id="f-demos" type="checkbox">Mostrar perfiles de prueba</label>
         <button class="btn like" type="submit" id="save-btn">Guardar perfil</button>
         <button class="btn ghost" type="button" id="sign-out" hidden>Cerrar sesión</button>
+        <button class="btn ghost" type="button" id="me-blocked">Personas bloqueadas</button>
+        <button class="btn ghost" type="button" id="my-data">Ver y copiar mis datos</button>
         <button class="btn ghost danger" type="button" id="del-acc">Eliminar mi cuenta</button>
-        <p class="hint"><button type="button" class="lnk" data-legal="terms">Condiciones de uso</button> · <button type="button" class="lnk" data-legal="privacy">Política de privacidad</button></p>
+        <p class="hint"><button type="button" class="lnk" data-legal="terms">Condiciones de uso</button> · <button type="button" class="lnk" data-legal="privacy">Política de privacidad</button> · <button type="button" class="lnk" data-legal="legal">Aviso legal</button> · <button type="button" class="lnk" data-legal="rules">Normas y seguridad</button></p>
       </form>
     </div>
   </section>
@@ -384,6 +388,7 @@ label input,label textarea,label select{-webkit-appearance:none;appearance:none;
         <p class="meta" id="pf-seek" hidden></p>
         <h3>Sobre mí</h3><p class="bio" id="pf-bio"></p>
         <h3>Aficiones</h3><div class="chips" id="pf-tags"></div>
+        <p class="hint" id="pf-safe" hidden><button type="button" class="lnk" id="pf-report">Denunciar</button> · <button type="button" class="lnk" id="pf-block">Bloquear</button></p>
       </div>
     </div>
     <div class="adminbar" id="pf-msg" hidden><button type="button" class="btn blue" id="pf-msg-btn" style="width:100%">Enviar mensaje</button></div>
@@ -409,6 +414,7 @@ label input,label textarea,label select{-webkit-appearance:none;appearance:none;
     <div class="filters" id="adm-mode">
       <button type="button" class="chipb" data-m="profiles" aria-pressed="true">Perfiles</button>
       <button type="button" class="chipb" data-m="azul" aria-pressed="false">Solicitudes zona azul<span class="vbadge" id="azul-count" hidden>0</span></button>
+      <button type="button" class="chipb" data-m="reports" aria-pressed="false">Denuncias<span class="vbadge" id="rep-count" hidden>0</span></button>
     </div>
     <div id="adm-profiles" class="view">
     <input id="adm-q" type="search" class="search" placeholder="Buscar por nombre o ciudad" aria-label="Buscar perfil" autocomplete="off">
@@ -419,6 +425,7 @@ label input,label textarea,label select{-webkit-appearance:none;appearance:none;
     </div>
     <div class="scroll" id="adm-list"></div>
     </div>
+    <div id="adm-reports" hidden class="view"><div class="scroll" id="rep-list"></div></div>
     <div id="adm-azul" hidden class="view">
       <div class="filters">
         <button type="button" class="chipb" data-az="pending" aria-pressed="true">Pendientes</button>
@@ -528,6 +535,7 @@ function localBackend(){
       set:function(d){store[p]=d;persist();notify();return Promise.resolve()},
       remove:function(){delete store[p];persist();notify();return Promise.resolve()}}},
     collection:function(p){var q=query(p,[],null,null);q.add=function(d){store[p+"/"+rid()]=d;persist();notify();return Promise.resolve()};return q},
+    clear:function(p){Object.keys(store).forEach(function(k){if(k.indexOf(p+"/")===0&&k.slice(p.length+1).indexOf("/")<0)delete store[k]});persist();notify();return Promise.resolve()},
     resend:function(){return Promise.resolve()},recover:function(){return Promise.resolve()},
     deleteAccount:function(){
       Object.keys(store).forEach(function(k){var v=store[k]||{};
@@ -591,6 +599,7 @@ function remoteBackend(){
       set:function(d){return req("POST","/rest/v1/docs?on_conflict=path",{path:p,parent:par,id:id,data:d},{"Prefer":"resolution=merge-duplicates,return=minimal"}).then(refreshAll)},
       remove:function(){return req("DELETE","/rest/v1/docs?path=eq."+encodeURIComponent(p)).then(refreshAll)}}},
     collection:function(p){var q=query(p,[],null,null);q.add=function(d){var id=rid();return req("POST","/rest/v1/docs",{path:p+"/"+id,parent:p,id:id,data:d},{"Prefer":"return=minimal"}).then(refreshAll)};return q},
+    clear:function(p){return req("DELETE","/rest/v1/docs?parent=eq."+encodeURIComponent(p)).then(refreshAll)},
     isAdmin:function(){return req("POST","/rest/v1/rpc/is_admin",{}).then(function(r){return r===true}).catch(function(){return false})}};
 }
 
@@ -605,6 +614,8 @@ var myProfile=null,profiles=new Map(),mine={},incoming=new Set(),prevIncoming=ne
     seen={},tab="discover",chatWith=null,unsubChat=null,msgs=[],unsubRoom=null,roomWith=null,roomMsgs=[],
     dragging=false,deckSig="",showDemos=true,azulMembers=new Set(),myReq=null,allReqs=new Map(),unsubReqs=null,admMode="profiles",azF="pending",azReapply=false,azulProfiles=new Map(),azulDm=new Map(),azTab="list",azPhotos=[],azPick=0,chatKind="match",reqMeta=new Map(),unsubReqMeta=null,reqBack="matches",adminOn=false,admF="all",admQ="",photosData=[],pickIdx=0,replyN=0,pfP=null,pfI=0,pfCtx="discover";
 if(lget("flechazo-demos")==="0")showDemos=false;
+var blockedByMe=new Set(),blockedMe=new Set(),allReports=new Map(),unsubReports=null;
+function isBlocked(id){return blockedByMe.has(id)||blockedMe.has(id)}
 
 function clean(id,d){
   var tags=Array.isArray(d.tags)?d.tags.filter(function(t){return typeof t==="string"}).slice(0,5).map(function(t){return t.slice(0,20)}):[];
@@ -623,8 +634,8 @@ function isBanned(id){return banned.has(id)}
 function demoList(){return DEMOS.map(function(d){var o={demo:true};for(var k in d)o[k]=d[k];return o})}
 function candidates(){
   var out=[];
-  profiles.forEach(function(p){if(p.id!==me&&p.gender&&p.seeking.length&&!isBanned(p.id)&&compat(myProfile,p))out.push(p)});
-  if(TEST_ON&&showDemos)demoList().forEach(function(p){if(!isBanned(p.id)&&compat(myProfile,p))out.push(p)});
+  profiles.forEach(function(p){if(p.id!==me&&p.gender&&p.seeking.length&&!isBanned(p.id)&&!isBlocked(p.id)&&compat(myProfile,p))out.push(p)});
+  if(TEST_ON&&showDemos)demoList().forEach(function(p){if(!isBanned(p.id)&&!isBlocked(p.id)&&compat(myProfile,p))out.push(p)});
   return out;
 }
 function isMatch(p){return mine[p.id]===1&&(p.demo?!!p.back:incoming.has(p.id))}
@@ -837,7 +848,7 @@ function openProfile(p,ctx){
   pfP=p;pfI=0;pfCtx=ctx||"discover";setView("profile");
   $("#pf-actions").hidden=pfCtx!=="discover"&&pfCtx!=="likes";
   $("#pf-msg").hidden=!(pfCtx==="azul"&&p.id!==me);
-  var adm=pfCtx==="admin";$("#pf-admin").hidden=!adm||!!p.isMe;$("#pf-seek").hidden=!adm;
+  var adm=pfCtx==="admin";$("#pf-safe").hidden=adm||p.id===me||p.id==="admin";$("#pf-admin").hidden=!adm||!!p.isMe;$("#pf-seek").hidden=!adm;
   $("#pf-name").textContent="";$("#pf-name").appendChild(document.createTextNode(p.name+" "));$("#pf-name").appendChild(h("span",{},String(p.age)));
   $("#pf-meta").textContent=[genderLabel(p),p.city].filter(Boolean).join(" · ");
   $("#pf-bio").textContent=p.bio||"Todavía no ha escrito nada.";
@@ -911,7 +922,7 @@ function seenKey(p,kind){if(kind==="req")return "rq:"+p.reqUid;return(kind==="az
 function touchSeen(p,kind){seen[seenKey(p,kind)]=Date.now();lset("flechazo-seen-"+me,JSON.stringify(seen))}
 function startChat(p,kind){
   if(unsubChat){unsubChat();unsubChat=null}
-  chatKind=kind;chatWith=p;msgs=[];touchSeen(p,kind);updateBadge();updateAzulBadges();setView("chat");
+  chatKind=kind;chatWith=p;msgs=[];$("#chat-menu").hidden=kind==="req";touchSeen(p,kind);updateBadge();updateAzulBadges();setView("chat");
   $("#chat-av").src=photoOf(p);$("#chat-name").textContent=p.name;$("#msgs").textContent="";
   var col=kind==="req"?reqCol(p.reqUid):(kind==="azul"?azCol(p):chatCol(p));
   unsubChat=col.orderBy("at").limit(300).onSnapshot(function(s){
@@ -1031,7 +1042,7 @@ function updateRoomSub(){if(!roomWith)return;if(roomWith==="azul"){$("#room-sub"
 function renderRoomMsgs(){
   var box=$("#room-msgs"),near=box.scrollHeight-box.scrollTop-box.clientHeight<90||!box.children.length;box.textContent="";
   if(!roomMsgs.length)box.appendChild(h("p",{class:"hint"},"Todavía no hay mensajes. Escribe el primero."));
-  roomMsgs.forEach(function(m){box.appendChild(h("div",{class:"bubble"+(m.from===me?" mine":"")},
+  roomMsgs.forEach(function(m){if(m.from!==me&&isBlocked(m.from))return;box.appendChild(h("div",{class:"bubble"+(m.from===me?" mine":"")},
     h("span",{class:"who"},m.name+(m.ex?" · ejemplo":"")),m.text,h("time",{},hhmm(m.at))))});
   if(near)box.scrollTop=box.scrollHeight;
 }
@@ -1058,10 +1069,11 @@ function profileFor(id){
   if(id===me&&myProfile)return myProfile;
   return{id:id,name:"Usuario",age:"",city:"",bio:"",tags:[],photos:[],gender:"",seeking:[]};
 }
+function openReports(){var n=0;allReports.forEach(function(r){if(r.status==="open")n++});return n}
 function pendingCount(){var n=0;allReqs.forEach(function(r){if(r.status==="pending")n++});return n}
 function updateAzulBadges(){
-  var n=adminOn?pendingCount():0,b=$("#adm-badge"),c=$("#azul-count");
-  b.hidden=n===0;b.textContent=n;c.hidden=n===0;c.textContent=n;
+  var n=adminOn?pendingCount():0,rn=adminOn?openReports():0,b=$("#adm-badge"),c=$("#azul-count"),rc=$("#rep-count");
+  b.hidden=n+rn===0;b.textContent=n+rn;c.hidden=n===0;c.textContent=n;rc.hidden=rn===0;rc.textContent=rn;
   var u=azulUnread(),ab=$("#azul-badge");ab.hidden=u===0;ab.textContent=u;
 }
 function setAdmin(on){
@@ -1074,6 +1086,12 @@ function setAdmin(on){
     unsubReqMeta=db.collection("adminmeta").onSnapshot(function(s){
       var m=new Map();s.docs.forEach(function(d){var x=d.data();if(x&&x.uid)m.set(String(x.uid),{from:String(x.from||""),text:String(x.text||"").slice(0,200),at:Number(x.at)||0})});reqMeta=m;afterData()},null,5000);
   }
+  if(on&&!unsubReports){
+    unsubReports=db.collection("reports").onSnapshot(function(s){
+      var m=new Map();s.docs.forEach(function(d){var x=d.data();if(x&&x.from)m.set(d.id,{id:d.id,from:String(x.from),to:String(x.to||""),toName:String(x.toName||"").slice(0,40),reason:String(x.reason||""),text:String(x.text||"").slice(0,300),where:String(x.where||""),at:Number(x.at)||0,status:String(x.status||"open")})});
+      allReports=m;afterData()},null,5000);
+  }
+  if(!on&&unsubReports){unsubReports();unsubReports=null;allReports=new Map()}
   if(!on&&unsubReqMeta){unsubReqMeta();unsubReqMeta=null}
   if(!on&&unsubReqs){unsubReqs();unsubReqs=null;allReqs=new Map()}
   updateAzulBadges();
@@ -1092,7 +1110,7 @@ function renderAzul(){
   if(azTab==="msgs")azulMsgs(box);else if(azTab==="mine")azulMine(box);else azulList(box);
 }
 function azulList(box){
-  var arr=[];azulProfiles.forEach(function(p){if(!isBanned(p.id))arr.push(p)});
+  var arr=[];azulProfiles.forEach(function(p){if(!isBanned(p.id)&&!isBlocked(p.id))arr.push(p)});
   arr.sort(function(a,b){return String(a.name).localeCompare(String(b.name))});
   if(!arr.length){box.appendChild(h("div",{class:"empty"},h("h2",{},"Todavía no hay perfiles azules"),h("p",{},"Cuando el equipo apruebe a alguien y cree su perfil, aparecerá aquí.")));return}
   var g=h("div",{class:"bgrid"});
@@ -1243,8 +1261,9 @@ function allProfiles(){
 }
 function renderAdmin(){
   if(tab!=="admin")return;
-  $("#adm-profiles").hidden=admMode!=="profiles";$("#adm-azul").hidden=admMode!=="azul";
+  $("#adm-profiles").hidden=admMode!=="profiles";$("#adm-azul").hidden=admMode!=="azul";$("#adm-reports").hidden=admMode!=="reports";
   if(admMode==="azul"){renderAzulAdmin();return}
+  if(admMode==="reports"){renderReports();return}
   var all=allProfiles(),nb=all.filter(function(p){return isBanned(p.id)}).length;
   $("#adm-stats").textContent=all.length+" perfiles · "+nb+" baneados";
   var q=admQ.toLowerCase();
@@ -1436,6 +1455,10 @@ function startApp(){
     var now=new Set();s.docs.forEach(function(d){var x=d.data();if(x&&x.v===1&&typeof x.from==="string")now.add(x.from)});
     if(incomingBase){now.forEach(function(id){if(!prevIncoming.has(id)&&mine[id]===1&&profiles.has(id)){incoming=now;showMatch(profiles.get(id))}})}
     incomingBase=true;prevIncoming=now;incoming=now;afterData()},fail,midMs);
+  db.collection("blocks").where("from","==",me).onSnapshot(function(s){
+    blockedByMe=new Set();s.docs.forEach(function(d){var x=d.data();if(x&&typeof x.to==="string")blockedByMe.add(x.to)});afterData()},function(){},midMs);
+  db.collection("blocks").where("to","==",me).onSnapshot(function(s){
+    blockedMe=new Set();s.docs.forEach(function(d){var x=d.data();if(x&&typeof x.from==="string")blockedMe.add(x.from)});afterData()},function(){},midMs);
   db.collection("bans").onSnapshot(function(s){banned=new Set(s.docs.map(function(d){return d.id}));afterData()},fail,slowMs);
   db.collection("chatmeta").onSnapshot(function(s){chatmeta=new Map();s.docs.forEach(function(d){var x=d.data();if(x)chatmeta.set(d.id,{from:x.from,text:String(x.text||""),at:Number(x.at)||0})});afterData()},fail,midMs);
   db.collection("roommembers").onSnapshot(function(s){
@@ -1531,6 +1554,121 @@ function showDeleteAccount(){
 }
 $("#del-acc").addEventListener("click",showDeleteAccount);
 
+/* =================== BLOQUEAR, DENUNCIAR, BORRAR CHAT =================== */
+var REASONS=[["acoso","Acoso o amenazas"],["falso","Perfil falso o suplantación"],["sexual","Contenido sexual no solicitado"],["menor","Parece menor de edad"],["estafa","Estafa, spam o publicidad"],["ilegal","Contenido ilegal"],["otro","Otro motivo"]];
+function reasonLabel(k){for(var i=0;i<REASONS.length;i++)if(REASONS[i][0]===k)return REASONS[i][1];return k}
+function ovl(title,paras,btns,extra){
+  var root=$("#overlay-root");root.textContent="";
+  function close(){root.textContent=""}
+  var box=h("div",{class:"box"},h("h2",{class:"sm"},title));
+  (paras||[]).forEach(function(t){var hint=t.charAt(0)==="~";box.appendChild(h("p",{class:hint?"hint":""},hint?t.slice(1):t))});
+  if(extra)box.appendChild(extra);
+  btns.forEach(function(b){box.appendChild(h("button",{type:"button",class:"btn "+(b.c||"ghost"),onclick:function(){if(b.f)b.f(close);else close()}},b.t))});
+  root.appendChild(h("div",{class:"overlay",role:"dialog","aria-label":title},box));
+  return close;
+}
+function wipeChat(p,kind){
+  var pr=pairOf(p);
+  if(kind==="azul")return db.clear("azuldm/"+pr+"/msgs").then(function(){return db.doc("azuldmmeta/"+pr).remove()});
+  chatmeta.delete(pr);
+  return db.clear("chats/"+pr+"/msgs").then(function(){return db.doc("chatmeta/"+pr).remove()}).then(function(){
+    mine[p.id]=0;return db.doc("likes/"+me+"__"+p.id).set({from:me,to:p.id,v:0,at:mineAt[p.id]||Date.now()})});
+}
+function chatMenu(){
+  var p=chatWith,kind=chatKind;if(!p||kind==="req")return;
+  ovl(p.name,[],[
+    {t:"Denunciar",f:function(c){c();reportDlg(p,kind==="azul"?"chat zona azul":"chat")}},
+    {t:"Borrar chat",f:function(c){c();confirmWipe(p,kind)}},
+    {t:"Bloquear",c:"like",f:function(c){c();confirmBlock(p,kind,kind==="azul"?"azul":"matches")}},
+    {t:"Cancelar"}]);
+}
+function confirmWipe(p,kind){
+  ovl("¿Borrar este chat?",[kind==="azul"?"Se borran todos los mensajes de esta conversación, para las dos personas.":"Se borran todos los mensajes, para las dos personas, y se deshace el match. No volveréis a hablar salvo que os volváis a gustar."],[
+    {t:"Borrar chat",c:"like",f:function(c){c();wipeChat(p,kind).then(function(){toast("Chat borrado.");go(kind==="azul"?"azul":"matches")}).catch(function(){toast("No se pudo borrar el chat.")})}},
+    {t:"Cancelar"}]);
+}
+function confirmBlock(p,kind,dest){
+  ovl("¿Bloquear a "+p.name+"?",["No volveréis a veros en la app ni podréis escribiros. Se borra el chat y se deshace el match.","~Puedes desbloquearla cuando quieras desde Perfil, «Personas bloqueadas». No se lo decimos a la otra persona."],[
+    {t:"Bloquear",c:"like",f:function(c){c();doBlock(p,kind).then(function(){toast("Has bloqueado a "+p.name+".");go(dest||"matches")}).catch(function(){toast("No se pudo bloquear. Inténtalo de nuevo.")})}},
+    {t:"Cancelar"}]);
+}
+function doBlock(p,kind){
+  var step=Promise.resolve();
+  if(kind==="azul")step=wipeChat(p,"azul");else if(mine[p.id]===1)step=wipeChat(p,"match");
+  return step.catch(function(){}).then(function(){
+    blockedByMe.add(p.id);
+    return db.doc("blocks/"+me+"__"+p.id).set({from:me,to:p.id,at:Date.now()}).catch(function(e){blockedByMe.delete(p.id);throw e})});
+}
+function reportDlg(p,where,after){
+  var sel=h("select",{id:"rp-reason"}),ta=h("textarea",{id:"rp-text",rows:"3",maxlength:"300",placeholder:"Cuéntanos qué ha pasado (opcional)"}),bl=h("input",{type:"checkbox",id:"rp-block"});
+  REASONS.forEach(function(r){sel.appendChild(h("option",{value:r[0]},r[1]))});
+  var extra=h("div",{class:"rpform"},h("label",{for:"rp-reason"},"Motivo",sel),h("label",{for:"rp-text"},"Detalles",ta),h("label",{class:"check",for:"rp-block"},bl,h("span",{},"Bloquear también a esta persona")));
+  ovl("Denunciar a "+p.name,["~El equipo la revisará. La otra persona no sabrá que has sido tú."],[
+    {t:"Enviar denuncia",c:"like",f:function(c){
+      var rec={from:me,to:p.id,toName:String(p.name||"").slice(0,40),reason:sel.value,text:ta.value.trim().slice(0,300),where:where,at:Date.now(),status:"open"},doB=bl.checked;
+      c();
+      db.collection("reports").add(rec).then(function(){
+        toast("Denuncia enviada. Gracias por avisar.");
+        if(doB)return doBlock(p,where==="chat zona azul"||where==="azul"?"azul":"match").then(function(){go(where==="azul"||where==="chat zona azul"?"azul":(where==="chat"?"matches":"discover"))})
+      }).catch(function(){toast("No se pudo enviar la denuncia.")})}},
+    {t:"Cancelar"}],extra);
+}
+$("#chat-menu").addEventListener("click",chatMenu);
+$("#pf-report").addEventListener("click",function(){if(pfP)reportDlg(pfP,pfCtx)});
+$("#pf-block").addEventListener("click",function(){
+  if(!pfP)return;var m={chat:"matches",azul:"azul",likes:"likes",discover:"discover"};
+  confirmBlock(pfP,pfCtx==="azul"?"azul":"match",m[pfCtx]||"discover")});
+function showBlocked(){
+  var list=h("div",{class:"rpform"});
+  function draw(){
+    list.textContent="";
+    if(!blockedByMe.size){list.appendChild(h("p",{class:"hint"},"No has bloqueado a nadie."));return}
+    blockedByMe.forEach(function(id){var p=profileFor(id);
+      list.appendChild(h("div",{class:"blk"},h("span",{},p.name==="Usuario"?"Cuenta que ya no existe":p.name),
+        h("button",{type:"button",class:"btn ghost",onclick:function(){blockedByMe.delete(id);db.doc("blocks/"+me+"__"+id).remove().catch(function(){blockedByMe.add(id);draw();toast("No se pudo desbloquear.")});draw();afterData()}},"Desbloquear")))});
+  }
+  draw();ovl("Personas bloqueadas",[],[{t:"Cerrar"}],list);
+}
+$("#me-blocked").addEventListener("click",showBlocked);
+function showMyData(){
+  var likes=[];Object.keys(mine).forEach(function(id){if(mine[id]===0||mine[id]===1)likes.push({persona:profileFor(id).name,decision:mine[id]===1?"me gusta":"pasar",fecha:mineAt[id]?new Date(mineAt[id]).toISOString():""})});
+  var bl=[];blockedByMe.forEach(function(id){bl.push(profileFor(id).name)});
+  var pf=myProfile?{nombre:myProfile.name,edad:myProfile.age,ciudad:myProfile.city,descripcion:myProfile.bio,aficiones:myProfile.tags,genero:myProfile.gender+(myProfile.genderOther?" ("+myProfile.genderOther+")":""),busco:myProfile.seeking,fotos:(myProfile.photos||[]).length+" (no se incluyen aquí)"}:null;
+  var data={identificador_de_cuenta:me,perfil:pf,decisiones_de_me_gusta:likes,personas_bloqueadas:bl,premium_hasta:premiumUntil>Date.now()?new Date(premiumUntil).toISOString():"sin Premium",solicitud_zona_azul:myReq?{estado:myReq.status,mensaje:myReq.msg}:null,generado:new Date().toISOString()};
+  var ta=h("textarea",{id:"md-text",readonly:"readonly",rows:"10","aria-label":"Tus datos",style:"width:100%;font:12px/1.4 monospace;color:#111;background:#fff;border-radius:10px;padding:10px;border:0"});
+  ta.value=JSON.stringify(data,null,2);
+  var m=h("p",{class:"hint"},"");
+  var extra=h("div",{class:"rpform"},ta,m);
+  ovl("Tus datos",["~Es lo principal que guardamos sobre ti. Para recibir también todos tus mensajes y tus fotos, escribe a "+(CONFIG.CONTACT_EMAIL||"administración")+"."],[
+    {t:"Copiar",c:"blue",f:function(){ta.focus();try{ta.select();ta.setSelectionRange(0,ta.value.length)}catch(e){}
+      var ok=false;try{ok=document.execCommand("copy")}catch(e){}
+      if(!ok&&navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(ta.value).then(function(){m.textContent="Copiado."},function(){m.textContent="Mantén pulsado el texto y elige Copiar."});return}
+      m.textContent=ok?"Copiado.":"Mantén pulsado el texto y elige Copiar."}},
+    {t:"Cerrar"}],extra);
+}
+$("#my-data").addEventListener("click",showMyData);
+function renderReports(){
+  var box=$("#rep-list");box.textContent="";
+  var all=[];allReports.forEach(function(r){all.push(r)});
+  all.sort(function(a,b){if((a.status==="open")!==(b.status==="open"))return a.status==="open"?-1:1;return b.at-a.at});
+  $("#adm-stats").textContent=all.length+" denuncias · "+openReports()+" abiertas";
+  if(!all.length){box.appendChild(h("p",{class:"hint",style:"padding:16px 0"},"No hay denuncias."));return}
+  all.forEach(function(r){
+    var tp=profileFor(r.to),fp=profileFor(r.from);
+    box.appendChild(h("div",{class:"req"},
+      h("div",{class:"top2"},h("img",{src:photoOf(tp),alt:""}),
+        h("span",{class:"grow"},h("b",{},"Contra "+(tp.name==="Usuario"?(r.toName||"cuenta borrada"):tp.name)),h("small",{class:"last"},reasonLabel(r.reason)+" · "+when(r.at)+(r.status==="open"?"":" · resuelta"))),
+        h("button",{type:"button",class:"btn ghost",style:"padding:8px 12px",onclick:function(){openProfile(tp,"admin")}},"Ver perfil")),
+      h("p",{class:"msg"},(r.text||"Sin detalles.")+" (Denuncia desde: "+(r.where||"—")+")"),
+      h("div",{class:"acts"},
+        h("button",{type:"button",class:"btn ghost",onclick:function(){openReqChat(r.from)}},"Chat con "+(fp.name==="Usuario"?"quien denuncia":fp.name)),
+        h("button",{type:"button",class:"btn ghost",onclick:function(){openReqChat(r.to)}},"Chat con denunciado")),
+      h("div",{class:"acts"},
+        h("button",{type:"button",class:"btn blue",onclick:function(){var n={};for(var k in r)n[k]=r[k];n.status=r.status==="open"?"done":"open";db.doc("reports/"+r.id).set(n)}},r.status==="open"?"Marcar resuelta":"Reabrir"),
+        h("button",{type:"button",class:"btn ghost",onclick:function(){allReports.delete(r.id);renderReports();db.doc("reports/"+r.id).remove()}},"Borrar"))));
+  });
+}
+
 /* =================== TEXTOS LEGALES =================== */
 function legalVars(t){return t.replace(/\{NOMBRE\}/g,CONFIG.OWNER_NAME||"").replace(/\{NIF\}/g,CONFIG.OWNER_ID||"").replace(/\{DIR\}/g,CONFIG.OWNER_ADDRESS||"").replace(/\{EMAIL\}/g,CONFIG.CONTACT_EMAIL||"").replace(/\{PRECIO\}/g,PRICE).replace(/\{LIM\}/g,String(FREE_SWIPES))}
 var LEGAL={
@@ -1538,20 +1676,24 @@ privacy:{title:"Política de privacidad",body:[
 ["h","1. Quién es el responsable"],
 ["p","El responsable del tratamiento es {NOMBRE}, con NIF {NIF}, domicilio en {DIR} y correo de contacto {EMAIL}."],
 ["h","2. Qué datos tratamos"],
-["ul",["Cuenta: correo electrónico y contraseña (la contraseña se guarda cifrada).","Perfil: nombre, edad, ciudad, descripción, aficiones y hasta 5 fotos.","Género y a quién buscas. Estos datos pueden revelar tu orientación sexual, que es una categoría especial de datos.","Actividad: likes y pasos, matches, mensajes de chats privados y de salas de grupo, y tus mensajes y perfil en la zona azul.","Pagos: si te haces Premium, el pago lo gestiona Stripe. Nosotros no vemos ni guardamos los datos de tu tarjeta; solo sabemos si tu suscripción está activa.","Datos técnicos mínimos que genera el alojamiento (por ejemplo, la dirección IP en los registros)."]],
+["ul",["Cuenta: correo electrónico y contraseña (la contraseña se guarda cifrada).","Perfil: nombre, edad, ciudad, descripción, aficiones y hasta 5 fotos.","Género y a quién buscas. Estos datos pueden revelar tu orientación sexual, que es una categoría especial de datos.","Actividad: likes y pasos, matches, mensajes de chats privados y de salas de grupo, y tus mensajes y perfil en la zona azul.","Seguridad: a quién bloqueas y las denuncias que haces o recibes.","Pagos: si te haces Premium, el pago lo gestiona Stripe. Nosotros no vemos ni guardamos los datos de tu tarjeta; solo sabemos si tu suscripción está activa.","Datos técnicos mínimos que genera el alojamiento (por ejemplo, la dirección IP en los registros)."]],
 ["h","3. Para qué los usamos y con qué base legal"],
-["ul",["Crear tu cuenta y mostrarte el servicio (ejecución del contrato).","Mostrar tu perfil a otras personas según lo que buscas, que incluye el tratamiento de datos sobre orientación sexual: lo hacemos solo con tu consentimiento explícito, que puedes retirar en cualquier momento.","Gestionar el Premium y los cobros (ejecución del contrato y obligación legal).","Moderar la app y proteger a las personas usuarias: banear cuentas, atender denuncias y evitar fraudes (interés legítimo)."]],
+["ul",["Crear tu cuenta y mostrarte el servicio (ejecución del contrato).","Mostrar tu perfil a otras personas según lo que buscas, que incluye el tratamiento de datos sobre orientación sexual: lo hacemos solo con tu consentimiento explícito, que puedes retirar en cualquier momento.","Gestionar el Premium y los cobros (ejecución del contrato y obligación legal).","Moderar la app y proteger a las personas usuarias: banear cuentas, atender denuncias y evitar fraudes (interés legítimo).","Enviarte correos necesarios del servicio, como confirmar tu cuenta o cambiar la contraseña (ejecución del contrato). No te enviamos publicidad."]],
 ["h","4. Quién puede ver tus datos"],
-["ul",["Otras personas usuarias: tu perfil (nombre, edad, ciudad, fotos, descripción, aficiones y género) lo ven las personas con las que eres compatible. Tus likes solo los ve la persona a la que se los das, si cumple los requisitos de la app.","Los chats privados solo los leen las dos personas del chat. El administrador no puede leerlos.","El administrador puede ver perfiles, solicitudes de la zona azul y reportes para moderar.","Proveedores que tratan datos por encargo nuestro: Supabase (base de datos y cuentas), GitHub (alojamiento de la web) y Stripe (pagos). Algunos pueden estar fuera del Espacio Económico Europeo y aplican garantías como las cláusulas contractuales tipo.","No vendemos tus datos ni los usamos para publicidad."]],
+["ul",["Otras personas usuarias: tu perfil (nombre, edad, ciudad, fotos, descripción, aficiones y género) lo ven las personas con las que eres compatible. Tus likes solo los ve la persona a la que se los das, si cumple los requisitos de la app.","Los chats privados solo los leen las dos personas del chat. El administrador no puede leerlos.","El administrador puede ver perfiles, solicitudes de la zona azul y denuncias para moderar. Si denuncias a alguien, el administrador verá tu denuncia, pero la otra persona no sabrá que has sido tú.","Proveedores que tratan datos por encargo nuestro: Supabase (base de datos y cuentas), GitHub (alojamiento de la web), Stripe (pagos) y el servicio que envía los correos de confirmación. Algunos pueden estar fuera del Espacio Económico Europeo; en ese caso se apoyan en garantías como las cláusulas contractuales tipo o el Marco de Privacidad de Datos UE-EE. UU.","No vendemos tus datos ni los usamos para publicidad."]],
 ["h","5. Cuánto tiempo los conservamos"],
-["p","Mientras tengas la cuenta. Puedes eliminarla tú mismo desde Perfil, «Eliminar mi cuenta». Entonces borramos tu perfil, fotos, likes y mensajes salvo lo que debamos guardar por ley (por ejemplo, facturas, durante el plazo legal). Los mensajes que ya recibió otra persona pueden seguir visibles para ella en su chat hasta que se borren."],
-["h","6. Tus derechos"],
-["p","Puedes acceder a tus datos, rectificarlos, suprimirlos, oponerte, limitar el tratamiento, pedir su portabilidad y retirar tu consentimiento escribiendo a {EMAIL}. Si crees que no hemos atendido bien tus derechos, puedes reclamar ante la Agencia Española de Protección de Datos (www.aepd.es)."],
-["h","7. Menores"],
+["p","Mientras tengas la cuenta. Puedes eliminarla tú mismo desde Perfil, «Eliminar mi cuenta». Entonces borramos tu perfil, fotos, likes, bloqueos y los mensajes que has escrito, salvo lo que debamos guardar por ley (por ejemplo, facturas, durante el plazo legal) o lo necesario para atender una denuncia abierta. Si borras un chat, se borra para las dos personas. Los baneos pueden conservarse para evitar que la misma persona vuelva a entrar."],
+["h","6. Dónde guardamos datos en tu dispositivo"],
+["p","Usamos el almacenamiento de tu navegador solo para cosas técnicas: mantener tu sesión, recordar que has confirmado que eres mayor de edad y guardar qué mensajes has leído. No usamos cookies de publicidad, ni de analítica, ni de seguimiento, ni cargamos fuentes o scripts de terceros que te rastreen. Por eso no te pedimos aceptar cookies."],
+["h","7. Decisiones automatizadas"],
+["p","No tomamos decisiones automáticas que tengan efectos legales sobre ti ni elaboramos perfiles de comportamiento. Quién ve tu perfil depende solo de lo que tú y las demás personas indicáis que buscáis."],
+["h","8. Tus derechos"],
+["p","Puedes ver y copiar tus datos desde Perfil, «Ver y copiar mis datos», editarlos en tu perfil y eliminar tu cuenta desde Perfil. Además puedes acceder a ellos, rectificarlos, suprimirlos, oponerte, limitar el tratamiento, pedir su portabilidad y retirar tu consentimiento escribiendo a {EMAIL}; respondemos en un mes como máximo. Si crees que no hemos atendido bien tus derechos, puedes reclamar ante la Agencia Española de Protección de Datos (www.aepd.es)."],
+["h","9. Menores"],
 ["p","La app es solo para mayores de 18 años. Si detectamos una cuenta de una persona menor, la eliminaremos."],
-["h","8. Seguridad"],
+["h","10. Seguridad"],
 ["p","Aplicamos medidas técnicas razonables (conexión cifrada, control de acceso por reglas en la base de datos). Ningún sistema es totalmente seguro: no compartas en tu perfil datos que no quieras que vean otras personas."],
-["h","9. Cambios"],
+["h","11. Cambios"],
 ["p","Si cambiamos esta política, te avisaremos en la app. Última actualización: diciembre de 2026."]]},
 terms:{title:"Condiciones de uso",body:[
 ["h","1. Qué es Flechazo"],
@@ -1560,18 +1702,42 @@ terms:{title:"Condiciones de uso",body:[
 ["ul",["Tener 18 años o más.","Dar datos veraces y usar fotos tuyas.","Tener una sola cuenta por persona."]],
 ["h","3. Cómo debes comportarte"],
 ["ul",["Respeta a las demás personas. No se permite acosar, amenazar, discriminar, suplantar a nadie ni enviar contenido sexual no solicitado.","No publiques contenido ilegal ni fotos de otras personas sin su permiso.","No uses la app para vender, hacer publicidad o estafar.","No intentes acceder a datos de otras personas ni saltarte los límites de la app."]],
-["h","4. Moderación"],
-["p","El administrador puede ocultar perfiles, suspender o eliminar cuentas que incumplan estas condiciones, con o sin aviso previo si hay riesgo para otras personas. Puedes pedir una revisión escribiendo a {EMAIL}."],
+["h","4. Bloquear, denunciar y moderación"],
+["ul",["Puedes bloquear a cualquier persona y borrar un chat cuando quieras. Al bloquear, ninguna de las dos se ve ya en la app.","Puedes denunciar perfiles y chats desde el menú de cada uno. Revisamos las denuncias lo antes posible.","El administrador puede ocultar perfiles, borrar contenido, suspender o eliminar cuentas que incumplan estas condiciones, con o sin aviso previo si hay riesgo para otras personas.","Si limitamos tu cuenta o quitamos contenido tuyo, te diremos el motivo. Puedes pedir que lo revisemos escribiendo a {EMAIL}."]],
 ["h","5. Zona azul"],
 ["p","La zona azul es un espacio de perfiles más privados. Para crear un perfil azul hay que solicitarlo y recibir la aprobación del administrador, que puede retirarla si se incumplen las condiciones."],
 ["h","6. Cuenta gratuita y Premium"],
-["ul",["La cuenta gratuita puede tener límites, como {LIM} deslizamientos al día en algunos casos, y funciones bloqueadas, como ver quién te ha dado like.","Premium cuesta {PRECIO} (impuestos incluidos) y se renueva cada mes hasta que lo canceles. Puedes cancelarlo cuando quieras desde el enlace de Stripe de tu recibo; seguirá activo hasta el final del periodo pagado.","Al contratar Premium pides que el servicio empiece de inmediato. Como consumidor tienes 14 días para desistir; si el servicio ya se ha usado, puede corresponder devolver solo la parte proporcional al tiempo disfrutado. Escribe a {EMAIL} para solicitarlo."]],
+["ul",["La cuenta gratuita puede tener límites, como {LIM} deslizamientos al día en algunos casos, y funciones bloqueadas, como ver quién te ha dado like.","Premium cuesta {PRECIO} (impuestos incluidos) y se renueva cada mes hasta que lo canceles. Puedes cancelarlo cuando quieras desde el enlace de Stripe de tu recibo; seguirá activo hasta el final del periodo pagado.","Al contratar Premium pides que el servicio empiece de inmediato. Como consumidor tienes 14 días para desistir; si el servicio ya se ha usado, puede corresponder devolver solo la parte proporcional al tiempo disfrutado. Escribe a {EMAIL} para solicitarlo.","Podemos cambiar el precio avisándote antes de la siguiente renovación; si no estás de acuerdo, cancelas y no se te cobra más."]],
 ["h","7. Responsabilidad"],
 ["p","Flechazo pone en contacto a personas pero no verifica sus identidades ni sus intenciones. Ten prudencia: no compartas datos personales o económicos, queda en lugares públicos y avisa a alguien de confianza. No nos hacemos responsables de lo que ocurra entre personas usuarias fuera de lo que la ley nos obligue. Intentamos que el servicio funcione sin interrupciones, pero no lo garantizamos."],
 ["h","8. Eliminar tu cuenta"],
 ["p","Puedes eliminar tu cuenta cuando quieras desde Perfil, «Eliminar mi cuenta». Si tienes Premium, cancela también la suscripción desde el recibo de Stripe. Para cualquier duda, escribe a {EMAIL}."],
-["h","9. Ley aplicable"],
-["p","Estas condiciones se rigen por la ley española. Si eres consumidor, puedes acudir a los tribunales de tu domicilio. Última actualización: diciembre de 2026."]]}
+["h","9. Tu contenido"],
+["p","Tus fotos y textos siguen siendo tuyos. Al subirlos nos das permiso limitado para mostrarlos a otras personas dentro de la app mientras tengas la cuenta. Asegúrate de tener derecho a usarlos."],
+["h","10. Cambios en estas condiciones"],
+["p","Si las cambiamos de forma importante, te avisaremos en la app antes de que apliquen."],
+["h","11. Ley aplicable y reclamaciones"],
+["p","Estas condiciones se rigen por la ley española. Si eres consumidor, puedes acudir a los tribunales de tu domicilio y a los servicios de consumo de tu comunidad autónoma. Última actualización: diciembre de 2026."]]}
+,legal:{title:"Aviso legal",body:[
+["h","1. Titular del servicio"],
+["p","Flechazo es un servicio de {NOMBRE}, con NIF {NIF}, domicilio en {DIR} y correo electrónico {EMAIL}."],
+["h","2. Punto de contacto"],
+["p","Las personas usuarias y las autoridades pueden contactar con nosotros directamente en {EMAIL}. Respondemos en español y en inglés."],
+["h","3. Contenido de las personas usuarias"],
+["p","El contenido de los perfiles y los chats lo publican las propias personas usuarias, y no lo revisamos antes de que se publique. Si encuentras contenido que creas ilegal o que incumple las condiciones, usa el botón «Denunciar» del perfil o del chat, o escribe a {EMAIL}. Cuando lo sepamos, lo revisaremos y retiraremos lo que sea ilegal."],
+["h","4. Qué ocurre con una denuncia"],
+["ul",["La revisa el administrador, que puede borrar contenido, suspender la cuenta o no hacer nada.","Si tomamos una medida sobre tu cuenta, te explicamos el motivo.","Puedes recurrir esa decisión escribiendo a {EMAIL}. Responderemos con una persona real, no con un sistema automático."]],
+["h","5. Propiedad intelectual"],
+["p","El diseño y el código de la app pertenecen a su titular. Las fotos y textos de cada perfil pertenecen a quien los sube."],
+["h","6. Ley aplicable"],
+["p","Legislación española. Última actualización: diciembre de 2026."]]},
+rules:{title:"Normas y seguridad",body:[
+["h","Normas de la comunidad"],
+["ul",["Sé amable y respeta un «no».","Nada de acoso, amenazas, insultos o discriminación.","Nada de fotos desnudas o mensajes sexuales a quien no los ha pedido.","Usa tus propias fotos y tus datos reales. No te hagas pasar por otra persona.","No pidas ni envíes dinero, y no hagas publicidad.","Solo personas mayores de 18 años."]],
+["h","Cuida tu seguridad"],
+["ul",["No des tu dirección, tu trabajo ni datos bancarios a quien acabas de conocer.","Desconfía de quien te pide dinero o te lleva rápido a otra app.","Quedad la primera vez en un sitio público y avisa a alguien de confianza.","Haz una videollamada antes de quedar si te ayuda a estar tranquila o tranquilo."]],
+["h","Si algo va mal"],
+["ul",["Pulsa los tres puntos del chat para bloquear, borrar el chat o denunciar. También puedes hacerlo desde el perfil de la persona.","Si estás en peligro, llama al 112. Si sufres violencia de género, llama al 016.","Para cualquier otra cosa, escribe a {EMAIL}."]]]}
 };
 function showLegal(kind){
   var L=LEGAL[kind];if(!L)return;
