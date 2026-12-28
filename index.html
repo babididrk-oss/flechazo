@@ -254,6 +254,15 @@ label input,label textarea,label select{-webkit-appearance:none;appearance:none;
 .fieldset .check+.check{margin-top:0}
 .stack{margin:6px 0 12px}
 
+/* Deslizar un chat a la izquierda para borrarlo */
+.list li.sw{position:relative;overflow:hidden}
+.sw .row{position:relative;background:var(--bg);touch-action:pan-y}
+.sw-del{position:absolute;right:0;top:0;bottom:0;width:88px;border:0;border-radius:0;background:var(--like);color:var(--on-like);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12px;font-weight:700}
+.sw-del svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;margin-bottom:3px}
+/* Administrador: cuenta solo de gestión, sin perfil */
+#v-me.adm #prem-box,#v-me.adm #me-admin-chat{display:none!important}
+#v-me.adm #me-form>*{display:none!important}
+#v-me.adm #me-form>.keep:not([hidden]){display:block!important}
 </style></head><body>
 
 
@@ -350,11 +359,11 @@ label input,label textarea,label select{-webkit-appearance:none;appearance:none;
         <label for="f-tags">Intereses, separados por comas<input id="f-tags" maxlength="120" placeholder="senderismo, cine, cocina"></label>
         <label class="check" for="f-demos" id="demos-row"><input id="f-demos" type="checkbox">Mostrar perfiles de prueba</label>
         <button class="btn like" type="submit" id="save-btn">Guardar perfil</button>
-        <button class="btn ghost" type="button" id="sign-out" hidden>Cerrar sesión</button>
+        <button class="btn ghost keep" type="button" id="sign-out" hidden>Cerrar sesión</button>
         <button class="btn ghost" type="button" id="me-blocked">Personas bloqueadas</button>
         <button class="btn ghost" type="button" id="my-data">Ver y copiar mis datos</button>
         <button class="btn ghost danger" type="button" id="del-acc">Eliminar mi cuenta</button>
-        <p class="hint"><button type="button" class="lnk" data-legal="terms">Condiciones de uso</button> · <button type="button" class="lnk" data-legal="privacy">Política de privacidad</button> · <button type="button" class="lnk" data-legal="legal">Aviso legal</button> · <button type="button" class="lnk" data-legal="rules">Normas y seguridad</button></p>
+        <p class="hint keep"><button type="button" class="lnk" data-legal="terms">Condiciones de uso</button> · <button type="button" class="lnk" data-legal="privacy">Política de privacidad</button> · <button type="button" class="lnk" data-legal="legal">Aviso legal</button> · <button type="button" class="lnk" data-legal="rules">Normas y seguridad</button></p>
       </form>
     </div>
   </section>
@@ -438,7 +447,7 @@ label input,label textarea,label select{-webkit-appearance:none;appearance:none;
       </div>
       <div class="scroll" id="azul-list"></div>
     </div>
-    <p class="hint">Modo prototipo: el PIN y los baneos se guardan solo en este iPhone. Con una base de datos en internet, el rol de administrador lo controlaría el servidor.</p>
+    <p class="hint" id="adm-proto">Modo prototipo: el PIN y los baneos se guardan solo en este iPhone. Con una base de datos en internet, el rol de administrador lo controlaría el servidor.</p>
     <button type="button" class="btn ghost" id="adm-exit" style="margin-bottom:10px">Salir del modo administrador</button>
   </section>
 
@@ -666,15 +675,17 @@ function photoOf(p){return photoAt(p,0)}
 var VIEWS=["load","auth","discover","likes","matches","chat","rooms","room","profile","admin","azul","me"];
 function setView(v){
   VIEWS.forEach(function(n){$("#v-"+n).hidden=n!==v});
-  $("#tabs").hidden=!(complete()&&v!=="chat"&&v!=="room"&&v!=="profile"&&v!=="load"&&v!=="auth");
+  $("#tabs").hidden=!((complete()||adminOn)&&v!=="chat"&&v!=="room"&&v!=="profile"&&v!=="load"&&v!=="auth");
   var adt=document.querySelector('.tab[data-tab="admin"]');if(adt)adt.hidden=!adminOn;
+  ["discover","likes","rooms","azul"].forEach(function(n){var b=document.querySelector('.tab[data-tab="'+n+'"]');if(b)b.hidden=adminOn});
   var tabs=document.querySelectorAll(".tab");
   for(var i=0;i<tabs.length;i++){if(tabs[i].getAttribute("data-tab")===v)tabs[i].setAttribute("aria-current","page");else tabs[i].removeAttribute("aria-current")}
 }
 function go(t){
   if(unsubChat){unsubChat();unsubChat=null}chatWith=null;
   if(unsubRoom){unsubRoom();unsubRoom=null}roomWith=null;
-  if(!complete()||(t==="admin"&&!adminOn))t="me";
+  if(adminOn){if(t!=="admin"&&t!=="matches"&&t!=="me")t="admin"}
+  else if(!complete()||t==="admin")t="me";
   tab=t;setView(t);
   if(t==="discover")renderDeck(true);
   if(t==="matches")renderMatches();
@@ -880,12 +891,41 @@ $("#chat-av").addEventListener("click",function(){if(chatWith&&chatKind==="match
 $("#chat-name").addEventListener("click",function(){if(chatWith&&chatKind==="match")openProfile(chatWith,"chat")});
 
 /* =================== CHATS PRIVADOS =================== */
+var openSw=null;
+function closeSw(){if(openSw){openSw.style.transform="";openSw=null}}
+function swipeRow(li,row,onOpen,onDel){
+  var W=88,x0=0,y0=0,base=0,cur=0,horiz=null,moved=false;
+  li.className=(li.className?li.className+" ":"")+"sw";
+  var del=h("button",{type:"button",class:"sw-del","aria-label":"Borrar chat"});
+  del.innerHTML='<svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Borrar';
+  del.addEventListener("click",function(e){e.stopPropagation();closeSw();onDel()});
+  li.insertBefore(del,li.firstChild);
+  row.addEventListener("touchstart",function(e){
+    var t=e.touches[0];x0=t.clientX;y0=t.clientY;horiz=null;moved=false;base=openSw===row?-W:0;cur=base;row.style.transition="none";
+    if(openSw&&openSw!==row)closeSw()});
+  row.addEventListener("touchmove",function(e){
+    var t=e.touches[0],dx=t.clientX-x0,dy=t.clientY-y0;
+    if(horiz===null){if(Math.abs(dx)>8||Math.abs(dy)>8)horiz=Math.abs(dx)>Math.abs(dy);else return}
+    if(!horiz)return;
+    moved=true;if(e.cancelable)e.preventDefault();
+    cur=Math.max(-W,Math.min(0,base+dx));row.style.transform="translateX("+cur+"px)"});
+  row.addEventListener("touchend",function(){
+    row.style.transition="transform .18s";
+    if(!moved)return;
+    if(cur<-W/2){row.style.transform="translateX("+(-W)+"px)";openSw=row}
+    else{row.style.transform="";if(openSw===row)openSw=null}});
+  row.addEventListener("click",function(){
+    if(moved){moved=false;return}
+    if(openSw===row){closeSw();return}
+    onOpen()});
+}
 function renderMatches(){
   if(tab!=="matches")return;
   function t(x){return x.m?x.m.at:0}
   var list=matchesList().map(function(p){return{p:p,m:lastMsg(p)}}).sort(function(a,b){return t(b)-t(a)});
   var box=$("#matches-list");box.textContent="";
-  $("#liked-me").textContent="Cada match tiene su propia sala de chat.";
+  openSw=null;
+  $("#liked-me").textContent="Cada match tiene su propia sala de chat."+(list.length?" Desliza un chat a la izquierda para borrarlo.":"");
   var th=[];
   if(adminOn)reqMeta.forEach(function(m,u){if(u!==me)th.push({u:u,m:m})});
   else if(reqMeta.get(me))th.push({u:me,m:reqMeta.get(me)});
@@ -904,10 +944,12 @@ function renderMatches(){
   var ul=h("ul",{class:"list"});
   list.forEach(function(x){var p=x.p,un=isUnread(p);
     var prev=x.m?((x.m.from===me?"Tú: ":"")+String(x.m.text).slice(0,80)):"Nuevo match. Di hola.";
-    ul.appendChild(h("li",{},h("button",{class:"row"+(un?" unread":""),onclick:function(){openChat(p)}},
+    var li=h("li",{}),row=h("button",{class:"row"+(un?" unread":"")},
       h("img",{src:photoOf(p),alt:""}),
       h("span",{class:"grow"},h("b",{},p.name+", "+p.age),h("small",{class:"last"},prev)),
-      h("time",{class:"when"},x.m?when(x.m.at):""))))});
+      h("time",{class:"when"},x.m?when(x.m.at):""));
+    li.appendChild(row);ul.appendChild(li);
+    swipeRow(li,row,function(){openChat(p)},function(){confirmWipe(p,"match")})});
   box.appendChild(ul);
 }
 function chatCol(p){return db.collection("chats/"+pairOf(p)+"/msgs")}
@@ -1133,10 +1175,12 @@ function azulMsgs(box){
   arr.forEach(function(x){
     var p=x.visitor?(azulProfiles.get(x.other)||profileFor(x.other)):profileFor(x.other);
     var un=x.m.from!==me&&x.m.at>(seen["az:"+x.pair]||0);
-    ul.appendChild(h("li",{},h("button",{class:"row"+(un?" unread":""),onclick:function(){openAzulDM(p)}},
+    var li=h("li",{}),row=h("button",{class:"row"+(un?" unread":"")},
       h("img",{src:photoOf(p),alt:""}),
       h("span",{class:"grow"},h("b",{},p.name+(p.age?", "+p.age:"")),h("small",{class:"last"},(x.m.from===me?"Tú: ":"")+String(x.m.text).slice(0,80))),
-      h("time",{class:"when"},when(x.m.at)))))});
+      h("time",{class:"when"},when(x.m.at)));
+    li.appendChild(row);ul.appendChild(li);
+    swipeRow(li,row,function(){openAzulDM(p)},function(){confirmWipe(p,"azul")})});
   box.appendChild(ul);
 }
 function azSlots(g,arr,file,redraw){
@@ -1258,7 +1302,7 @@ for(var ai=0;ai<azBtns.length;ai++)(function(b){b.addEventListener("click",funct
 /* =================== ADMINISTRACIÓN =================== */
 function allProfiles(){
   var out=[];
-  if(myProfile){var m={};for(var k in myProfile)m[k]=myProfile[k];m.isMe=true;out.push(m)}
+  if(myProfile&&!adminOn){var m={};for(var k in myProfile)m[k]=myProfile[k];m.isMe=true;out.push(m)}
   profiles.forEach(function(p){if(p.id!==me)out.push(p)});
   if(TEST_ON)demoList().forEach(function(p){out.push(p)});
   return out;
@@ -1313,7 +1357,7 @@ for(var ci=0;ci<chips.length;ci++)(function(c){c.addEventListener("click",functi
   admF=c.getAttribute("data-f");for(var j=0;j<chips.length;j++)chips[j].setAttribute("aria-pressed",chips[j]===c?"true":"false");renderAdmin()})})(chips[ci]);
 $("#adm-q").addEventListener("input",function(e){admQ=e.target.value;renderAdmin()});
 $("#adm-exit").addEventListener("click",function(){setAdmin(false);go("me");toast("Has salido del modo administrador.")});
-$("#adm-exit").hidden=REMOTE;
+$("#adm-exit").hidden=REMOTE;$("#adm-proto").hidden=REMOTE;
 
 function codeHash(x){
   var salted="flechazo-admin:"+x;
@@ -1376,6 +1420,8 @@ function fillForm(){
   ["mujer","hombre","nobinario"].forEach(function(k){var c=$("#seek-"+k);c.checked=all||sk.indexOf(k)>=0;c.disabled=all});
   $("#f-demos").checked=showDemos;$("#demos-row").hidden=!TEST_ON;
   $("#sign-out").hidden=!REMOTE;
+  $("#v-me").classList.toggle("adm",!!adminOn);
+  if(adminOn){$("#me-title").textContent="Administración";$("#me-hint").textContent="Tu cuenta es solo de administrador: no tiene perfil y no aparece en la app. Lo que gestionas está en la pestaña Admin.";return}
   $("#me-title").textContent=complete()?"Tu perfil":"Crea tu perfil";
   $("#me-hint").textContent=complete()?"Así te ven los demás.":myProfile?"Completa tu foto principal, tu género y a quién buscas para continuar.":"Necesitas un perfil para empezar a deslizar. Solo mayores de 18 años.";
 }
@@ -1422,13 +1468,14 @@ document.addEventListener("keydown",function(e){if(tab!=="discover"||$("#v-disco
 
 /* =================== ARRANQUE =================== */
 function trySyncRooms(){
-  if(!complete()||!ready.r)return;
+  if(adminOn||!complete()||!ready.r)return;
   var sig=myProfile.gender+"|"+myProfile.seeking.join(",")+"|"+myProfile.name;
   if(sig!==roomSig){roomSig=sig;syncRooms()}
 }
+var adminChecked=!REMOTE;
 function afterData(){
   if(isBanned(me)&&!adminOn){$("#load-title").textContent="Cuenta suspendida";$("#load-msg").textContent="Un administrador ha suspendido tu cuenta.";setView("load");return}
-  if(!started){if(!(ready.p&&ready.m))return;started=true;go(complete()?"discover":"me")}
+  if(!started){if(!(ready.p&&ready.m&&adminChecked))return;started=true;go(adminOn?"admin":(complete()?"discover":"me"))}
   updateBadge();trySyncRooms();
   if(tab==="discover")renderDeck(false);
   if(tab==="matches")renderMatches();
@@ -1490,7 +1537,7 @@ function startApp(){
     myReq=null;s.docs.forEach(function(d){var x=d.data();if(x&&x.uid===me)myReq={uid:me,status:String(x.status||""),msg:String(x.msg||"").slice(0,300),reason:String(x.reason||"").slice(0,120),at:Number(x.at)||0}});
     if(myReq&&myReq.status!=="rejected")azReapply=false;afterData()},fail,midMs);
   db.collection("roommeta").onSnapshot(function(s){roommeta=new Map();s.docs.forEach(function(d){var x=d.data();if(x)roommeta.set(d.id,{from:x.from,name:String(x.name||"").slice(0,40),text:String(x.text||""),at:Number(x.at)||0})});afterData()},fail,midMs);
-  if(REMOTE)db.isAdmin().then(function(ok){if(ok){setAdmin(true);setView(!$("#v-load").hidden?"load":(tab||"discover"))}});
+  if(REMOTE)db.isAdmin().then(function(ok){adminChecked=true;if(ok)setAdmin(true);afterData()});
 }
 function authErr(e){
   var m=String((e&&e.message)||"");
@@ -1678,7 +1725,7 @@ function legalVars(t){return t.replace(/\{NOMBRE\}/g,CONFIG.OWNER_NAME||"").repl
 var LEGAL={
 privacy:{title:"Política de privacidad",body:[
 ["h","1. Quién es el responsable"],
-["p","El responsable del tratamiento es {NOMBRE}, con NIF {NIF}, domicilio en {DIR} y correo de contacto {EMAIL}."],
+["p","El responsable del tratamiento es {NOMBRE}. Puedes contactar en {EMAIL}. Los datos completos de identificación están en el Aviso legal."],
 ["h","2. Qué datos tratamos"],
 ["ul",["Cuenta: correo electrónico y contraseña (la contraseña se guarda cifrada).","Perfil: nombre, edad, ciudad, descripción, aficiones y hasta 5 fotos.","Género y a quién buscas. Estos datos pueden revelar tu orientación sexual, que es una categoría especial de datos.","Actividad: likes y pasos, matches, mensajes de chats privados y de salas de grupo, y tus mensajes y perfil en la zona azul.","Seguridad: a quién bloqueas y las denuncias que haces o recibes.","Pagos: si te haces Premium, el pago lo gestiona Stripe. Nosotros no vemos ni guardamos los datos de tu tarjeta; solo sabemos si tu suscripción está activa.","Datos técnicos mínimos que genera el alojamiento (por ejemplo, la dirección IP en los registros)."]],
 ["h","3. Para qué los usamos y con qué base legal"],
@@ -1701,7 +1748,7 @@ privacy:{title:"Política de privacidad",body:[
 ["p","Si cambiamos esta política, te avisaremos en la app. Última actualización: diciembre de 2026."]]},
 terms:{title:"Condiciones de uso",body:[
 ["h","1. Qué es Flechazo"],
-["p","Flechazo es una app para conocer gente. Su titular es {NOMBRE} (NIF {NIF}, {DIR}, {EMAIL}). Al crear una cuenta aceptas estas condiciones."],
+["p","Flechazo es una app para conocer gente. Su titular es {NOMBRE} ({EMAIL}); los datos completos de identificación están en el Aviso legal. Al crear una cuenta aceptas estas condiciones."],
 ["h","2. Requisitos"],
 ["ul",["Tener 18 años o más.","Dar datos veraces y usar fotos tuyas.","Tener una sola cuenta por persona."]],
 ["h","3. Cómo debes comportarte"],
